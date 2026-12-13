@@ -53,6 +53,7 @@ export class Player {
     this.maxShield = 5;
     this.energy = 100;
     this.maxEnergy = 100;
+    this.gold = 0;
 
     this.facingX = 1;
     this.aimAngle = 0;
@@ -231,6 +232,44 @@ export class Player {
   }
 
   /**
+   * Cộng thêm Xu vàng cho người chơi.
+   * @param {number} amount
+   */
+  addGold(amount) {
+    if (amount <= 0) {
+      return;
+    }
+    this.gold += amount;
+  }
+
+  /**
+   * Tiêu hao Xu vàng nếu đủ số dư.
+   * @param {number} amount
+   * @returns {boolean} True nếu đủ xu và đã trừ thành công.
+   */
+  spendGold(amount) {
+    if (amount <= 0 || this.gold < amount) {
+      return false;
+    }
+    this.gold -= amount;
+    return true;
+  }
+
+  /**
+   * Hồi máu cho người chơi (không vượt quá maxHp) và trả về lượng máu thực tế đã hồi.
+   * @param {number} amount
+   * @returns {number}
+   */
+  heal(amount) {
+    if (amount <= 0 || this.hp <= 0 || this.hp >= this.maxHp) {
+      return 0;
+    }
+    const prevHp = this.hp;
+    this.hp = Math.min(this.maxHp, this.hp + amount);
+    return this.hp - prevHp;
+  }
+
+  /**
    * Khôi phục toàn bộ chỉ số và đặt lại các bộ đếm về trạng thái ban đầu.
    */
   resetStats() {
@@ -240,6 +279,7 @@ export class Player {
     this.shield = 5;
     this.maxEnergy = 100;
     this.energy = 100;
+    this.gold = 0;
 
     this.hitFlashTimer = 0;
     this.invulnerableTimer = 0;
@@ -277,8 +317,9 @@ export class Player {
    * @param {import('./map.js').DungeonMap} map Bản đồ hiện tại.
    * @param {import('./bullet.js').BulletManager | null} [bulletManager=null]
    * @param {Array<object>} [targets=[]] Danh sách quái/Boss hiện còn sống cho vũ khí cận chiến.
+   * @param {{ onCrateBreak?: (x: number, y: number) => void, onTntExplode?: (x: number, y: number, map: object) => void }} [mapCallbacks={}]
    */
-  update(dt, map, bulletManager = null, targets = []) {
+  update(dt, map, bulletManager = null, targets = [], mapCallbacks = {}) {
     if (dt <= 0) {
       return;
     }
@@ -365,9 +406,16 @@ export class Player {
       this.animFrame = (this.animFrame + 1) % 4;
     }
 
-    this.weaponSystem.update(dt, this, bulletManager, targets, map);
+    this.weaponSystem.update(dt, this, bulletManager, targets, map, mapCallbacks);
     if (this.isFiring && bulletManager) {
-      this.weaponSystem.tryFire(this, this.#aimAngle, bulletManager, targets, map);
+      this.weaponSystem.tryFire(
+        this,
+        this.#aimAngle,
+        bulletManager,
+        targets,
+        map,
+        mapCallbacks,
+      );
     }
   }
 

@@ -498,8 +498,16 @@ export class WeaponSystem {
    * @param {import('./bullet.js').BulletManager | null} [bulletManager=null]
    * @param {Array<object>} [targets=[]]
    * @param {import('./map.js').DungeonMap | null} [map=null]
+   * @param {{ onCrateBreak?: (x: number, y: number) => void, onTntExplode?: (x: number, y: number, map: object) => void }} [mapCallbacks={}]
    */
-  update(dt, player = null, bulletManager = null, targets = [], map = null) {
+  update(
+    dt,
+    player = null,
+    bulletManager = null,
+    targets = [],
+    map = null,
+    mapCallbacks = {},
+  ) {
     if (dt <= 0) {
       return;
     }
@@ -514,7 +522,14 @@ export class WeaponSystem {
     for (const slash of this.activeSlashes) {
       slash.life -= dt;
       if (slash.life > 0.03 && player) {
-        this.#processSlashHits(slash, player, bulletManager, targets, map);
+        this.#processSlashHits(
+          slash,
+          player,
+          bulletManager,
+          targets,
+          map,
+          mapCallbacks,
+        );
       }
     }
 
@@ -528,9 +543,17 @@ export class WeaponSystem {
    * @param {import('./bullet.js').BulletManager} bulletManager
    * @param {Array<object>} [targets=[]]
    * @param {import('./map.js').DungeonMap | null} [map=null]
+   * @param {{ onCrateBreak?: (x: number, y: number) => void, onTntExplode?: (x: number, y: number, map: object) => void }} [mapCallbacks={}]
    * @returns {boolean}
    */
-  tryFire(player, aimAngle, bulletManager, targets = [], map = null) {
+  tryFire(
+    player,
+    aimAngle,
+    bulletManager,
+    targets = [],
+    map = null,
+    mapCallbacks = {},
+  ) {
     if (this.cooldown > 0) {
       return false;
     }
@@ -577,7 +600,14 @@ export class WeaponSystem {
       };
 
       this.activeSlashes.push(slash);
-      this.#processSlashHits(slash, player, bulletManager, targets, map);
+      this.#processSlashHits(
+        slash,
+        player,
+        bulletManager,
+        targets,
+        map,
+        mapCallbacks,
+      );
 
       this.swingDir *= -1;
       this.swingAnimTimer = this.swingAnimDuration;
@@ -747,7 +777,14 @@ export class WeaponSystem {
     ctx.restore();
   }
 
-  #processSlashHits(slash, player, bulletManager, targets, map) {
+  #processSlashHits(
+    slash,
+    player,
+    bulletManager,
+    targets,
+    map,
+    mapCallbacks = {},
+  ) {
     // a) Gây sát thương quái thường & Boss trong vùng quét
     if (Array.isArray(targets)) {
       for (const target of targets) {
@@ -869,6 +906,20 @@ export class WeaponSystem {
           );
         }
       }
+    }
+
+    // c) Chém vỡ thùng gỗ & kích nổ thùng TNT trong vùng quét cận chiến
+    if (map && typeof map.damageDestructiblesInArc === 'function') {
+      map.damageDestructiblesInArc(
+        player.x,
+        player.y,
+        slash.angle,
+        slash.range,
+        slash.arc,
+        slash.damage,
+        slash.hitTargets,
+        mapCallbacks,
+      );
     }
   }
 }

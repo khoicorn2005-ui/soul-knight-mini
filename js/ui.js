@@ -95,6 +95,7 @@ export class GameHUD {
     } = state;
 
     this.#drawSurvivalPanel(ctx, player);
+    this.#drawGoldPanel(ctx, player);
     if (Array.isArray(activeBuffs) && activeBuffs.length > 0) {
       this.#drawActiveBuffsRow(ctx, player, activeBuffs);
     }
@@ -212,6 +213,44 @@ export class GameHUD {
       '#29b6f6',
       '#81d4fa',
       `EN  ${player.energy}/${player.maxEnergy}`,
+    );
+
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  #drawGoldPanel(ctx, player) {
+    const rect = { x: 220, y: 10, w: 82, h: 28 };
+    const coinX = rect.x + 16;
+    const coinY = rect.y + rect.h / 2;
+
+    ctx.save();
+    ctx.globalAlpha = this.getPanelAlpha(player, rect);
+    this.#drawPanelFrame(ctx, rect, '#ffb300', 1);
+
+    // Đồng xu vàng pixel tròn viền cam đậm
+    ctx.fillStyle = '#f57f17';
+    ctx.beginPath();
+    ctx.arc(coinX, coinY, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffd54f';
+    ctx.beginPath();
+    ctx.arc(coinX, coinY, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fff9c4';
+    ctx.fillRect(coinX - 1, coinY - 3, 2, 6);
+
+    ctx.font = 'bold 13px monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    drawShadowText(
+      ctx,
+      String(player.gold ?? 0),
+      rect.x + rect.w - 10,
+      coinY + 0.5,
+      '#ffd54f',
     );
 
     ctx.globalAlpha = 1;

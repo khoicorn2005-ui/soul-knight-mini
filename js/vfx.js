@@ -17,6 +17,7 @@ export class VFXManager {
     this.muzzleFlashes = [];
     this.floatingTexts = [];
     this.particles = [];
+    this.explosionRings = [];
     this.damageFlash = null;
   }
 
@@ -136,6 +137,28 @@ export class VFXManager {
   }
 
   /**
+   * Tạo vòng sóng xung kích nổ mở rộng nhanh trên mặt đất.
+   * @param {number} x
+   * @param {number} y
+   * @param {number} [maxRadius=110]
+   * @param {string} [color='#ff7043']
+   * @param {number} [duration=0.32]
+   */
+  spawnExplosionRing(x, y, maxRadius = 110, color = '#ff7043', duration = 0.32) {
+    if (duration <= 0 || maxRadius <= 0) {
+      return;
+    }
+    this.explosionRings.push({
+      x,
+      y,
+      maxRadius,
+      color,
+      duration,
+      timer: duration,
+    });
+  }
+
+  /**
    * Kích hoạt lớp chớp viền màn hình khi người chơi mất Máu hoặc Vỡ Giáp.
    * @param {string} [color='rgba(239, 83, 80, 0.35)']
    * @param {number} [duration=0.22]
@@ -195,6 +218,11 @@ export class VFXManager {
     }
     this.floatingTexts = this.floatingTexts.filter((ft) => ft.timer > 0);
 
+    for (const ring of this.explosionRings) {
+      ring.timer -= dt;
+    }
+    this.explosionRings = this.explosionRings.filter((ring) => ring.timer > 0);
+
     if (this.damageFlash) {
       this.damageFlash.timer -= dt;
       if (this.damageFlash.timer <= 0) {
@@ -228,6 +256,36 @@ export class VFXManager {
 
     for (const flash of this.muzzleFlashes) {
       this.#drawMuzzleFlash(ctx, flash);
+    }
+
+    for (const ring of this.explosionRings) {
+      const ratio = Math.max(0, Math.min(1, ring.timer / ring.duration));
+      const progress = 1 - ratio;
+      const eased = 1 - Math.pow(1 - progress, 2);
+      const radius = Math.max(8, ring.maxRadius * eased);
+
+      // Lõi nổ trong mờ ấm
+      ctx.globalAlpha = ratio * 0.22;
+      ctx.fillStyle = ring.color;
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, radius * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Vòng xung kích ngoài màu cam đỏ
+      ctx.globalAlpha = ratio * 0.9;
+      ctx.strokeStyle = ring.color;
+      ctx.lineWidth = Math.max(2, 6 * ratio);
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Vòng sáng vàng nhạt bên trong
+      ctx.globalAlpha = ratio * 0.85;
+      ctx.strokeStyle = '#fff59d';
+      ctx.lineWidth = Math.max(1, 2.5 * ratio);
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, radius * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
     }
 
     ctx.textAlign = 'center';
@@ -310,6 +368,7 @@ export class VFXManager {
     this.muzzleFlashes = [];
     this.floatingTexts = [];
     this.particles = [];
+    this.explosionRings = [];
     this.damageFlash = null;
   }
 

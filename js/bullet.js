@@ -46,9 +46,10 @@ export class Bullet {
    * @param {import('./map.js').DungeonMap} map
    * @param {Array<object>} [enemies=[]]
    * @param {object | null} [player=null]
+   * @param {{ onCrateBreak?: (x: number, y: number) => void, onTntExplode?: (x: number, y: number, map: object) => void }} [mapCallbacks={}]
    * @returns {{ x: number, y: number, color: string, isTargetHit: boolean } | null}
    */
-  update(dt, map, enemies = [], player = null) {
+  update(dt, map, enemies = [], player = null, mapCallbacks = {}) {
     if (!this.active || dt <= 0) {
       return null;
     }
@@ -57,7 +58,12 @@ export class Bullet {
     if (map && map.isSolidAt(this.x, this.y)) {
       this.active = false;
       if (this.owner === 'player') {
+        if (map.isDestructibleAt?.(this.x, this.y)) {
+          map.damageDestructibleAt(this.x, this.y, this.damage, mapCallbacks);
+        }
         audioManager.play('hit', { volume: 0.22, pitch: 0.8, minInterval: 0.05 });
+      } else if (map.getDestructibleAt?.(this.x, this.y)?.type === 'crate') {
+        map.damageDestructibleAt(this.x, this.y, 1, mapCallbacks);
       }
       return { x: this.x, y: this.y, color: this.color, isTargetHit: false };
     }
@@ -110,6 +116,9 @@ export class Bullet {
         if (this.owner === 'player' && this.bouncesLeft > 0) {
           const hitX = map.isSolidAt(nextX, prevY);
           const hitY = map.isSolidAt(prevX, nextY);
+          if (map.isDestructibleAt?.(nextX, nextY)) {
+            map.damageDestructibleAt(nextX, nextY, this.damage, mapCallbacks);
+          }
           if (hitX) {
             this.vx = -this.vx;
           }
@@ -135,12 +144,18 @@ export class Bullet {
           vfxManager.spawnBurst(nextX, nextY, this.color, 4, 80, 0.16);
           audioManager.play('hit', { volume: 0.18, pitch: 1.35, minInterval: 0.04 });
         } else {
+          if (this.owner === 'player') {
+            if (map.isDestructibleAt?.(nextX, nextY)) {
+              map.damageDestructibleAt(nextX, nextY, this.damage, mapCallbacks);
+            }
+            audioManager.play('hit', { volume: 0.22, pitch: 0.8, minInterval: 0.05 });
+          } else if (map.getDestructibleAt?.(nextX, nextY)?.type === 'crate') {
+            // Đạn quái chỉ làm vỡ nhẹ thùng gỗ, không tự kích nổ thùng TNT
+            map.damageDestructibleAt(nextX, nextY, 1, mapCallbacks);
+          }
           this.x = nextX;
           this.y = nextY;
           this.active = false;
-          if (this.owner === 'player') {
-            audioManager.play('hit', { volume: 0.22, pitch: 0.8, minInterval: 0.05 });
-          }
           return { x: this.x, y: this.y, color: this.color, isTargetHit: false };
         }
       } else if (outOfBounds) {
@@ -271,10 +286,11 @@ export class BulletManager {
    * @param {import('./map.js').DungeonMap} map
    * @param {Array<object>} [enemies=[]]
    * @param {object | null} [player=null]
+   * @param {{ onCrateBreak?: (x: number, y: number) => void, onTntExplode?: (x: number, y: number, map: object) => void }} [mapCallbacks={}]
    */
-  update(dt, map, enemies = [], player = null) {
+  update(dt, map, enemies = [], player = null, mapCallbacks = {}) {
     for (const bullet of this.bullets) {
-      const impact = bullet.update(dt, map, enemies, player);
+      const impact = bullet.update(dt, map, enemies, player, mapCallbacks);
       if (impact) {
         this.#spawnImpact(impact.x, impact.y, impact.color, impact.isTargetHit);
       }

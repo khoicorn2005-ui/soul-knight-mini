@@ -11,6 +11,7 @@ export const TILE_TYPES = Object.freeze({
   WALL: 1,
   PILLAR: 2,
   CRATE: 3,
+  TNT: 4,
 });
 
 const FLOOR_VARIANT_KEYS = [
@@ -35,12 +36,12 @@ export const ROOM_LAYOUTS = [
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 1
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 2
     [1,0,0,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,0,0,1], // 3
-    [1,0,0,3,0,0,0,0,2,2,0,0,0,0,0,0,0,0,0,0,2,2,0,0,0,0,3,0,0,1], // 4
+    [1,0,0,3,0,0,0,0,2,2,0,0,0,0,0,4,0,0,0,0,2,2,0,0,0,0,3,0,0,1], // 4
     [1,0,0,0,0,0,0,0,2,2,0,0,0,0,0,0,0,0,0,0,2,2,0,0,0,0,0,0,0,1], // 5
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 6
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 7
-    [1,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,1], // 8
-    [1,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,1], // 9
+    [1,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,1], // 8
+    [1,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,1], // 9
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 10
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 11
     [1,0,0,0,0,0,0,0,2,2,0,0,0,0,0,0,0,0,0,0,2,2,0,0,0,0,0,0,0,1], // 12
@@ -59,13 +60,13 @@ export const ROOM_LAYOUTS = [
     [1,0,0,0,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,0,0,0,1], // 3
     [1,0,0,0,3,0,0,0,0,0,0,0,2,2,2,2,2,2,0,0,0,0,0,0,0,3,0,0,0,1], // 4
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 5
-    [1,0,0,0,0,0,3,0,0,0,2,0,0,0,0,0,0,0,0,2,0,0,0,3,0,0,0,0,0,1], // 6
+    [1,0,0,0,0,0,4,0,0,0,2,0,0,0,0,0,0,0,0,2,0,0,0,3,0,0,0,0,0,1], // 6
     [1,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,1], // 7
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 8
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 9
     [1,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,1], // 10
-    [1,0,0,0,0,0,3,0,0,0,2,0,0,0,0,0,0,0,0,2,0,0,0,3,0,0,0,0,0,1], // 11
-    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 12
+    [1,0,0,0,0,0,3,0,0,0,2,0,0,0,0,0,0,0,0,2,0,0,0,4,0,0,0,0,0,1], // 11
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 12
     [1,0,0,0,3,0,0,0,0,0,0,0,2,2,2,2,2,2,0,0,0,0,0,0,0,3,0,0,0,1], // 13
     [1,0,0,0,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,0,0,0,1], // 14
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 15
@@ -80,10 +81,10 @@ export const ROOM_LAYOUTS = [
     [1,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,1], // 2
     [1,0,0,2,3,0,0,0,0,0,0,2,0,0,0,0,0,0,2,0,0,0,0,0,0,3,2,0,0,1], // 3
     [1,0,0,3,0,0,0,0,0,0,0,2,0,0,0,0,0,0,2,0,0,0,0,0,0,0,3,0,0,1], // 4
-    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 5
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,4,3,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 5
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 6
     [1,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,1], // 7
-    [1,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,1], // 8
+    [1,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,1], // 8
     [1,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,1], // 9
     [1,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,1], // 10
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 11
@@ -102,14 +103,14 @@ export const ROOM_LAYOUTS = [
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 2
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 3
     [1,0,0,0,0,0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,0,0,0,0,0,1], // 4
-    [1,0,0,0,0,0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,0,0,0,0,0,1], // 5
+    [1,0,0,0,0,0,2,2,0,0,0,0,4,0,0,0,0,0,0,0,0,0,2,2,0,0,0,0,0,1], // 5
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 6
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 7
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 8
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 9
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 10
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 11
-    [1,0,0,0,0,0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,0,0,0,0,0,1], // 12
+    [1,0,0,0,0,0,2,2,0,0,0,0,0,0,0,0,0,4,0,0,0,0,2,2,0,0,0,0,0,1], // 12
     [1,0,0,0,0,0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,0,0,0,0,0,1], // 13
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 14
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1], // 15
@@ -131,7 +132,24 @@ function hashTile(col, row) {
 }
 
 /**
- * Đại diện cho bản đồ tilemap của 1 phòng hầm ngục và cung cấp hàm vẽ + kiểm tra va chạm ô gạch.
+ * Chuẩn hóa độ lệch góc về khoảng [0, PI].
+ * @param {number} a
+ * @param {number} b
+ * @returns {number}
+ */
+function normalizeAngleDiff(a, b) {
+  let diff = a - b;
+  while (diff > Math.PI) {
+    diff -= Math.PI * 2;
+  }
+  while (diff < -Math.PI) {
+    diff += Math.PI * 2;
+  }
+  return Math.abs(diff);
+}
+
+/**
+ * Đại diện cho bản đồ tilemap của 1 phòng hầm ngục, quản lý vật thể phá hủy được (thùng gỗ, TNT) và va chạm.
  */
 export class DungeonMap {
   /**
@@ -141,26 +159,235 @@ export class DungeonMap {
     this.tileSize = TILE_SIZE;
     this.currentRoomIndex = 0;
     this.isLocked = true;
+    this.destructibles = new Map();
+    this.grid = [];
+    this.layout = this.grid;
+    this.animTime = 0;
 
     if (Array.isArray(layoutOrIndex)) {
-      this.layout = layoutOrIndex;
-      this.rows = layoutOrIndex.length;
-      this.cols = layoutOrIndex[0]?.length ?? 0;
+      this.grid = layoutOrIndex.map((row) => row.slice());
+      this.layout = this.grid;
+      this.rows = this.grid.length;
+      this.cols = this.grid[0]?.length ?? 0;
+      this.#rebuildDestructibles();
     } else {
       this.loadRoom(layoutOrIndex);
     }
   }
 
   /**
-   * Nạp bố cục phòng theo chỉ số trong ROOM_LAYOUTS.
+   * Nạp và sao chép sâu bố cục phòng theo chỉ số trong ROOM_LAYOUTS để phá hủy thùng không làm hỏng dữ liệu gốc.
    * @param {number} index
    */
   loadRoom(index) {
     const safeIndex = Math.max(0, Math.min(ROOM_LAYOUTS.length - 1, index));
     this.currentRoomIndex = safeIndex;
-    this.layout = ROOM_LAYOUTS[safeIndex];
-    this.rows = this.layout.length;
-    this.cols = this.layout[0]?.length ?? 0;
+    this.grid = ROOM_LAYOUTS[safeIndex].map((row) => row.slice());
+    this.layout = this.grid;
+    this.rows = this.grid.length;
+    this.cols = this.grid[0]?.length ?? 0;
+    this.#rebuildDestructibles();
+  }
+
+  /**
+   * Cập nhật thời gian nhấp nháy bị trúng đạn của các vật thể phá hủy và tia lửa ngòi TNT.
+   * @param {number} dt
+   */
+  update(dt) {
+    if (dt <= 0) {
+      return;
+    }
+    this.animTime += dt;
+    for (const obj of this.destructibles.values()) {
+      if (obj.hitFlashTimer > 0) {
+        obj.hitFlashTimer = Math.max(0, obj.hitFlashTimer - dt);
+      }
+    }
+  }
+
+  /**
+   * Lấy đối tượng vật thể phá hủy tại tọa độ (x, y), hoặc null nếu không có.
+   * @param {number} x
+   * @param {number} y
+   * @returns {object | null}
+   */
+  getDestructibleAt(x, y) {
+    const col = Math.floor(x / this.tileSize);
+    const row = Math.floor(y / this.tileSize);
+    return this.destructibles.get(`${col},${row}`) ?? null;
+  }
+
+  /**
+   * Kiểm tra tại tọa độ (x, y) có thùng gỗ hoặc thùng TNT hay không.
+   * @param {number} x
+   * @param {number} y
+   * @returns {boolean}
+   */
+  isDestructibleAt(x, y) {
+    return this.getDestructibleAt(x, y) !== null;
+  }
+
+  /**
+   * Gây sát thương lên vật thể phá hủy tại tọa độ (x, y) và phá hủy nếu hết HP.
+   * @param {number} x
+   * @param {number} y
+   * @param {number} damage
+   * @param {{ onCrateBreak?: (x: number, y: number) => void, onTntExplode?: (x: number, y: number, map: DungeonMap) => void }} [callbacks={}]
+   * @returns {boolean}
+   */
+  damageDestructibleAt(x, y, damage, callbacks = {}) {
+    if (damage <= 0) {
+      return false;
+    }
+    const obj = this.getDestructibleAt(x, y);
+    if (!obj || obj.exploded) {
+      return false;
+    }
+
+    obj.hp -= damage;
+    obj.hitFlashTimer = 0.1;
+
+    if (obj.hp <= 0) {
+      this.destroyDestructible(obj, callbacks);
+    }
+    return true;
+  }
+
+  /**
+   * Phá hủy vật thể (biến thành ô sàn 0) và gọi callback tương ứng (chống nổ lặp vô hạn).
+   * @param {object} obj
+   * @param {{ onCrateBreak?: (x: number, y: number) => void, onTntExplode?: (x: number, y: number, map: DungeonMap) => void }} [callbacks={}]
+   * @returns {boolean}
+   */
+  destroyDestructible(obj, callbacks = {}) {
+    if (!obj || obj.exploded) {
+      return false;
+    }
+
+    obj.exploded = true;
+    this.destructibles.delete(`${obj.col},${obj.row}`);
+    if (
+      obj.row >= 0 &&
+      obj.row < this.rows &&
+      obj.col >= 0 &&
+      obj.col < this.cols
+    ) {
+      this.grid[obj.row][obj.col] = TILE_TYPES.FLOOR;
+    }
+
+    if (obj.type === 'crate') {
+      callbacks.onCrateBreak?.(obj.x, obj.y);
+    } else if (obj.type === 'tnt') {
+      callbacks.onTntExplode?.(obj.x, obj.y, this);
+    }
+    return true;
+  }
+
+  /**
+   * Gây sát thương các vật thể phá hủy nằm trong vùng quét hình quạt của vũ khí cận chiến.
+   * @param {number} originX
+   * @param {number} originY
+   * @param {number} angle
+   * @param {number} range
+   * @param {number} arc
+   * @param {number} damage
+   * @param {Set<any>} hitSet
+   * @param {{ onCrateBreak?: (x: number, y: number) => void, onTntExplode?: (x: number, y: number, map: DungeonMap) => void }} [callbacks={}]
+   */
+  damageDestructiblesInArc(
+    originX,
+    originY,
+    angle,
+    range,
+    arc,
+    damage,
+    hitSet,
+    callbacks = {},
+  ) {
+    if (damage <= 0 || this.destructibles.size === 0) {
+      return;
+    }
+
+    const entries = Array.from(this.destructibles.entries());
+    for (const [key, obj] of entries) {
+      if (!obj || obj.exploded || hitSet?.has(key)) {
+        continue;
+      }
+
+      const dx = obj.x - originX;
+      const dy = obj.y - originY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > range + 16) {
+        continue;
+      }
+
+      const angleToObj = Math.atan2(dy, dx);
+      const withinArc =
+        dist <= 22 || normalizeAngleDiff(angleToObj, angle) <= arc / 2 + 0.12;
+      if (!withinArc) {
+        continue;
+      }
+
+      hitSet?.add(key);
+      obj.hp -= damage;
+      obj.hitFlashTimer = 0.1;
+      if (obj.hp <= 0) {
+        this.destroyDestructible(obj, callbacks);
+      }
+    }
+  }
+
+  /**
+   * Gây sát thương diện rộng cho các thùng gỗ & TNT trong bán kính vụ nổ (hỗ trợ nổ dây chuyền).
+   * @param {number} cx
+   * @param {number} cy
+   * @param {number} radius
+   * @param {number} damage
+   * @param {{ onCrateBreak?: (x: number, y: number) => void, onTntExplode?: (x: number, y: number, map: DungeonMap) => void }} [callbacks={}]
+   */
+  damageDestructiblesInRadius(cx, cy, radius, damage, callbacks = {}) {
+    if (damage <= 0 || this.destructibles.size === 0) {
+      return;
+    }
+
+    const snapshot = Array.from(this.destructibles.values());
+    for (const obj of snapshot) {
+      if (!obj || obj.exploded) {
+        continue;
+      }
+      const dist = Math.hypot(obj.x - cx, obj.y - cy);
+      if (dist <= radius + 16) {
+        obj.hp -= damage;
+        obj.hitFlashTimer = 0.1;
+        if (obj.hp <= 0) {
+          this.destroyDestructible(obj, callbacks);
+        }
+      }
+    }
+  }
+
+  #rebuildDestructibles() {
+    this.destructibles.clear();
+    for (let row = 0; row < this.rows; row += 1) {
+      for (let col = 0; col < this.cols; col += 1) {
+        const tile = this.grid[row][col];
+        if (tile === TILE_TYPES.CRATE || tile === TILE_TYPES.TNT) {
+          const isTnt = tile === TILE_TYPES.TNT;
+          const maxHp = isTnt ? 4 : 6;
+          this.destructibles.set(`${col},${row}`, {
+            col,
+            row,
+            x: col * this.tileSize + this.tileSize / 2,
+            y: row * this.tileSize + this.tileSize / 2,
+            type: isTnt ? 'tnt' : 'crate',
+            hp: maxHp,
+            maxHp,
+            hitFlashTimer: 0,
+            exploded: false,
+          });
+        }
+      }
+    }
   }
 
   /**
@@ -203,7 +430,11 @@ export class DungeonMap {
         } else if (tile === TILE_TYPES.PILLAR) {
           this.#drawPillarTile(ctx, x, y, s);
         } else if (tile === TILE_TYPES.CRATE) {
-          this.#drawCrateTile(ctx, x, y, s);
+          const obj = this.destructibles.get(`${col},${row}`) ?? null;
+          this.#drawCrateTile(ctx, x, y, s, obj);
+        } else if (tile === TILE_TYPES.TNT) {
+          const obj = this.destructibles.get(`${col},${row}`) ?? null;
+          this.#drawTntTile(ctx, x, y, s, obj);
         }
       }
     }
@@ -222,11 +453,12 @@ export class DungeonMap {
       return true;
     }
 
-    const tile = this.layout[row][col];
+    const tile = this.grid[row][col];
     return (
       tile === TILE_TYPES.WALL ||
       tile === TILE_TYPES.PILLAR ||
-      tile === TILE_TYPES.CRATE
+      tile === TILE_TYPES.CRATE ||
+      tile === TILE_TYPES.TNT
     );
   }
 
@@ -426,8 +658,11 @@ export class DungeonMap {
     ctx.fillRect(x + 9, y + 8, 14, 9);
   }
 
-  #drawCrateTile(ctx, x, y, s) {
+  #drawCrateTile(ctx, x, y, s, obj = null) {
     const crateImg = assets.get('crate');
+    const isFlashing = Boolean(obj && obj.hitFlashTimer > 0);
+    const isDamaged = Boolean(obj && obj.hp < obj.maxHp);
+
     if (crateImg) {
       // Bóng đổ nhẹ dưới chân thùng gỗ
       ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
@@ -437,27 +672,97 @@ export class DungeonMap {
 
       // Sprite crate.png gốc 16x24 (phần thân gỗ từ y=3..23) phóng đúng 2x đặt khít mép đáy ô 32x32
       ctx.drawImage(crateImg, 0, 3, 16, 21, x, y - 10, s, 42);
-      return;
+    } else {
+      // Dự phòng khối màu cũ
+      ctx.fillStyle = '#191a24';
+      ctx.fillRect(x + 2, y + s - 2, s - 4, 2);
+      ctx.fillStyle = '#4a2c16';
+      ctx.fillRect(x + 2, y + 2, 28, 28);
+      ctx.fillStyle = '#8c5830';
+      ctx.fillRect(x + 4, y + 4, 24, 24);
+      ctx.fillStyle = '#a86e3e';
+      ctx.fillRect(x + 4, y + 4, 24, 2);
+      ctx.fillStyle = '#7a4b27';
+      ctx.fillRect(x + 7, y + 7, 18, 18);
+      ctx.strokeStyle = '#543016';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + 6, y + 6);
+      ctx.lineTo(x + 26, y + 26);
+      ctx.moveTo(x + 26, y + 6);
+      ctx.lineTo(x + 6, y + 26);
+      ctx.stroke();
     }
 
-    // Dự phòng khối màu cũ
-    ctx.fillStyle = '#191a24';
-    ctx.fillRect(x + 2, y + s - 2, s - 4, 2);
-    ctx.fillStyle = '#4a2c16';
-    ctx.fillRect(x + 2, y + 2, 28, 28);
-    ctx.fillStyle = '#8c5830';
-    ctx.fillRect(x + 4, y + 4, 24, 24);
-    ctx.fillStyle = '#a86e3e';
-    ctx.fillRect(x + 4, y + 4, 24, 2);
-    ctx.fillStyle = '#7a4b27';
-    ctx.fillRect(x + 7, y + 7, 18, 18);
-    ctx.strokeStyle = '#543016';
-    ctx.lineWidth = 2;
+    // Vẽ 1-2 vết nứt pixel tối khi thùng gỗ đã chịu sát thương
+    if (isDamaged) {
+      ctx.fillStyle = '#241206';
+      ctx.fillRect(x + 9, y + 8, 2, 7);
+      ctx.fillRect(x + 11, y + 13, 4, 2);
+      ctx.fillRect(x + 15, y + 15, 2, 6);
+      if (obj.hp <= obj.maxHp * 0.5) {
+        ctx.fillRect(x + 20, y + 7, 2, 6);
+        ctx.fillRect(x + 18, y + 11, 3, 2);
+      }
+    }
+
+    if (isFlashing) {
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x + 2, y + 2, s - 4, s - 4);
+      ctx.restore();
+    }
+  }
+
+  #drawTntTile(ctx, x, y, s, obj = null) {
+    const isFlashing = Boolean(obj && obj.hitFlashTimer > 0);
+    const sparkBlink = Math.floor(this.animTime * 10) % 2 === 0;
+
+    // Bóng đổ tròn dưới chân thùng thuốc nổ
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
     ctx.beginPath();
-    ctx.moveTo(x + 6, y + 6);
-    ctx.lineTo(x + 26, y + 26);
-    ctx.moveTo(x + 26, y + 6);
-    ctx.lineTo(x + 6, y + 26);
-    ctx.stroke();
+    ctx.ellipse(x + s / 2, y + s - 2, 13, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Viền tối tổng thể thùng TNT
+    ctx.fillStyle = '#1b0c0c';
+    ctx.fillRect(x + 3, y + 3, 26, 27);
+
+    // Thân thùng sơn đỏ rực #d32f2f và mảng sáng/tối tạo khối trụ pixel
+    ctx.fillStyle = isFlashing ? '#ffffff' : '#d32f2f';
+    ctx.fillRect(x + 5, y + 5, 22, 23);
+
+    if (!isFlashing) {
+      ctx.fillStyle = '#ef5350';
+      ctx.fillRect(x + 7, y + 5, 6, 23);
+      ctx.fillStyle = '#9a1c1c';
+      ctx.fillRect(x + 21, y + 5, 6, 23);
+    }
+
+    // 2 đai thép xám đậm trên và dưới
+    ctx.fillStyle = isFlashing ? '#eeeeee' : '#455a64';
+    ctx.fillRect(x + 4, y + 7, 24, 3);
+    ctx.fillRect(x + 4, y + 22, 24, 3);
+    ctx.fillStyle = isFlashing ? '#ffffff' : '#78909c';
+    ctx.fillRect(x + 5, y + 7, 10, 1);
+    ctx.fillRect(x + 5, y + 22, 10, 1);
+
+    // Dải nhãn tối + chữ "TNT" màu vàng sáng ở chính giữa
+    ctx.fillStyle = isFlashing ? '#ffd54f' : '#261010';
+    ctx.fillRect(x + 5, y + 12, 22, 8);
+    ctx.font = 'bold 8px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isFlashing ? '#ffffff' : '#ffeb3b';
+    ctx.fillText('TNT', x + s / 2 + 0.5, y + 16.5);
+
+    // Nắp trên và chấm ngòi cháy nhỏ lấp lánh trên đỉnh nắp
+    ctx.fillStyle = '#3e2723';
+    ctx.fillRect(x + 15, y + 1, 2, 4);
+    ctx.fillStyle = sparkBlink ? '#ffeb3b' : '#ff5722';
+    ctx.fillRect(x + 14, y - 1, 4, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x + 15, y, 2, 1);
   }
 }

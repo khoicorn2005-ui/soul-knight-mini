@@ -100,6 +100,154 @@ function showToast(message, duration = 2.0) {
   toastTimer = duration;
 }
 
+/**
+ * Đẩy lùi quái thường ra xa tâm nổ TNT mà không đẩy kẹt vào tường/cột đá.
+ * @param {object} enemy
+ * @param {number} pushX
+ * @param {number} pushY
+ */
+function applySafeExplosionKnockback(enemy, pushX, pushY) {
+  if (!enemy || !enemy.active) {
+    return;
+  }
+
+  const width = enemy.width ?? 22;
+  const height = enemy.height ?? 22;
+  const halfW = width / 2;
+  const halfH = height / 2;
+  const eps = 0.001;
+  const collides = (cx, cy) =>
+    map.isSolidAt(cx - halfW, cy - halfH) ||
+    map.isSolidAt(cx + halfW - eps, cy - halfH) ||
+    map.isSolidAt(cx - halfW, cy + halfH - eps) ||
+    map.isSolidAt(cx + halfW - eps, cy + halfH - eps);
+
+  const steps = 4;
+  const stepX = pushX / steps;
+  const stepY = pushY / steps;
+
+  for (let i = 0; i < steps; i += 1) {
+    if (stepX !== 0) {
+      const nextX = Math.max(44, Math.min(916, enemy.x + stepX));
+      if (!collides(nextX, enemy.y)) {
+        enemy.x = nextX;
+      }
+    }
+    if (stepY !== 0) {
+      const nextY = Math.max(44, Math.min(532, enemy.y + stepY));
+      if (!collides(enemy.x, nextY)) {
+        enemy.y = nextY;
+      }
+    }
+  }
+}
+
+/**
+ * Xử lý khi thùng gỗ bị phá vỡ: nổ mảnh gỗ nâu và tung tỉ lệ rớt Xu / Ngọc / Bình máu.
+ * @param {number} x
+ * @param {number} y
+ */
+function handleCrateBreak(x, y) {
+  vfxManager.spawnBurst(x, y, '#a1887f', 10, 145, 0.35);
+  vfxManager.spawnBurst(x, y, '#6d4c41', 6, 105, 0.28);
+  vfxManager.addShake(2, 0.08);
+  audioManager.play('hit', { volume: 0.45, pitch: 0.72, minInterval: 0.03 });
+
+  const roll = Math.random();
+  if (roll < 0.45) {
+    const coinCount = Math.random() < 0.5 ? 1 : 2;
+    lootManager.spawnGoldCoins(x, y, coinCount);
+  } else if (roll < 0.75) {
+    const orbCount = Math.random() < 0.5 ? 1 : 2;
+    lootManager.spawnEnergyOrbs(x, y, orbCount);
+  } else if (roll < 0.9) {
+    lootManager.spawnHealthPotion(x, y);
+  }
+}
+
+/**
+ * Xử lý khi thùng thuốc nổ TNT phát nổ: gây sát thương diện rộng, xóa đạn địch và kích nổ dây chuyền.
+ * @param {number} x
+ * @param {number} y
+ */
+function handleTntExplode(x, y) {
+  const explosionRadius = 110;
+
+  vfxManager.spawnExplosionRing(x, y, explosionRadius, '#ff7043', 0.34);
+  vfxManager.spawnBurst(x, y, '#ff5722', 18, 220, 0.45);
+  vfxManager.spawnBurst(x, y, '#ffd54f', 12, 160, 0.35);
+  vfxManager.addShake(9.5, 0.3);
+  audioManager.play('explosion', {
+    volume: 0.65,
+    pitch: 0.78,
+    minInterval: 0.04,
+  });
+
+  // 1. Gây 18 sát thương lên quái thường & Boss trong bán kính 110px
+  for (const enemy of enemyManager.getActiveEnemies()) {
+    const dx = enemy.x - x;
+    const dy = enemy.y - y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= explosionRadius) {
+      enemy.takeDamage(18);
+      vfxManager.spawnFloatingText(
+        enemy.x,
+        enemy.y - 20,
+        '-18!',
+        '#ff7043',
+        17,
+      );
+      if (enemy.active && dist > 0.0001) {
+        applySafeExplosionKnockback(
+          enemy,
+          (dx / dist) * 20,
+          (dy / dist) * 20,
+        );
+      }
+    }
+  }
+
+  if (boss && boss.active) {
+    const distToBoss = Math.hypot(boss.x - x, boss.y - y);
+    if (distToBoss <= explosionRadius + (boss.radius ?? 28) * 0.5) {
+      boss.takeDamage(18);
+      vfxManager.spawnFloatingText(
+        boss.x,
+        boss.y - 30,
+        '-18!',
+        '#ff7043',
+        17,
+      );
+    }
+  }
+
+  // 2. Xóa sạch toàn bộ đạn phe địch trong bán kính 115px thành hạt sáng
+  for (const bullet of bulletManager.bullets) {
+    if (!bullet || !bullet.active || bullet.owner !== 'enemy') {
+      continue;
+    }
+    if (Math.hypot(bullet.x - x, bullet.y - y) <= 115) {
+      bullet.active = false;
+      vfxManager.spawnBurst(bullet.x, bullet.y, '#ffd54f', 4, 100, 0.18);
+    }
+  }
+
+  // 3. Nếu người chơi đứng quá sát tâm nổ (< 72px) và không đang Lướt thì mất 1 giáp/máu
+  if (player && player.hp > 0 && !player.isDashing) {
+    if (Math.hypot(player.x - x, player.y - y) < 72) {
+      player.takeDamage(1);
+    }
+  }
+
+  // 4. Kích nổ dây chuyền các thùng gỗ & thùng TNT lân cận
+  map.damageDestructiblesInRadius(x, y, 105, 10, mapCallbacks);
+}
+
+const mapCallbacks = {
+  onCrateBreak: handleCrateBreak,
+  onTntExplode: handleTntExplode,
+};
+
 function getWaveStatusText() {
   if (currentRoomIndex === 3) {
     return boss && boss.active ? 'ĐANG ĐẤU BOSS' : 'ĐÃ HẠ BOSS';
@@ -437,34 +585,39 @@ function gameLoop(timestamp) {
     runTime += dt;
     roomBannerTimer = Math.max(0, roomBannerTimer - dt);
     toastTimer = Math.max(0, toastTimer - dt);
+    map.update(dt);
 
     const activeTargets = [...enemyManager.getActiveEnemies()];
     if (boss && boss.active) {
       activeTargets.push(boss);
     }
 
-    player.update(dt, map, bulletManager, activeTargets);
+    player.update(dt, map, bulletManager, activeTargets, mapCallbacks);
 
     const aliveTargets = activeTargets.filter((target) => target.active);
     aimSystem.update(player, aliveTargets);
     player.aimAngle = aimSystem.aimAngle;
 
-    bulletManager.update(dt, map, aliveTargets, player);
+    bulletManager.update(dt, map, aliveTargets, player, mapCallbacks);
     enemyManager.update(dt, map, player, bulletManager, (deadEnemy) => {
       enemiesDefeated += 1;
       const orbCount = Math.random() < 0.5 ? 2 : 3;
+      const coinCount = 1 + Math.floor(Math.random() * 2);
       lootManager.spawnEnergyOrbs(deadEnemy.x, deadEnemy.y, orbCount);
+      lootManager.spawnGoldCoins(deadEnemy.x, deadEnemy.y, coinCount);
     });
 
     if (boss !== null) {
       boss.update(dt, map, player, bulletManager, (x, y, count) => {
         lootManager.spawnEnergyOrbs(x, y, count);
+        lootManager.spawnGoldCoins(x, y, 3);
       });
 
       if (!boss.active) {
         if (!bossDefeatCounted) {
           bossDefeatCounted = true;
           enemiesDefeated += 1;
+          lootManager.spawnGoldCoins(boss.x, boss.y, 8);
         }
         if (!roomCleared) {
           roomCleared = true;

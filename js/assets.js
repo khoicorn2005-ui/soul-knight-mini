@@ -79,6 +79,13 @@ export const DUNGEON_ASSET_PATHS = Object.freeze({
   weapon_knight_sword: './assets/images/dungeon/frames/weapon_knight_sword.png',
   weapon_war_hammer: './assets/images/dungeon/frames/weapon_big_hammer.png',
   weapon_flame_blade: './assets/images/dungeon/frames/weapon_lavish_sword.png',
+
+  // Bình hồi máu đỏ & hoạt ảnh đồng xu vàng 4 khung hình
+  flask_red: './assets/images/dungeon/frames/flask_big_red.png',
+  coin_0: './assets/images/dungeon/frames/coin_anim_f0.png',
+  coin_1: './assets/images/dungeon/frames/coin_anim_f1.png',
+  coin_2: './assets/images/dungeon/frames/coin_anim_f2.png',
+  coin_3: './assets/images/dungeon/frames/coin_anim_f3.png',
 });
 
 /**
