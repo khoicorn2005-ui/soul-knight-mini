@@ -18,6 +18,7 @@ export class VFXManager {
     this.floatingTexts = [];
     this.particles = [];
     this.explosionRings = [];
+    this.lightningChains = [];
     this.damageFlash = null;
   }
 
@@ -159,6 +160,50 @@ export class VFXManager {
   }
 
   /**
+   * Tạo tia sét liên hoàn nối qua danh sách các điểm [{ x, y }, ...] với các đoạn gấp khúc zig-zag sắc nét.
+   * @param {Array<{ x: number, y: number }>} points
+   * @param {string} [color='#80d8ff']
+   * @param {number} [duration=0.28]
+   */
+  spawnLightningChain(points, color = '#80d8ff', duration = 0.28) {
+    if (!Array.isArray(points) || points.length < 2 || duration <= 0) {
+      return;
+    }
+
+    const segments = [];
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const start = points[i];
+      const end = points[i + 1];
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const dist = Math.hypot(dx, dy);
+      const subSteps = Math.max(3, Math.min(8, Math.round(dist / 36)));
+      const perpX = dist > 0.0001 ? -dy / dist : 0;
+      const perpY = dist > 0.0001 ? dx / dist : 0;
+
+      const poly = [{ x: start.x, y: start.y }];
+      for (let s = 1; s < subSteps; s += 1) {
+        const t = s / subSteps;
+        const jitter = (Math.random() - 0.5) * 18;
+        poly.push({
+          x: start.x + dx * t + perpX * jitter,
+          y: start.y + dy * t + perpY * jitter,
+        });
+      }
+      poly.push({ x: end.x, y: end.y });
+      segments.push(poly);
+    }
+
+    this.lightningChains.push({
+      segments,
+      nodes: points.slice(1),
+      color,
+      duration,
+      timer: duration,
+    });
+  }
+
+  /**
    * Kích hoạt lớp chớp viền màn hình khi người chơi mất Máu hoặc Vỡ Giáp.
    * @param {string} [color='rgba(239, 83, 80, 0.35)']
    * @param {number} [duration=0.22]
@@ -223,6 +268,13 @@ export class VFXManager {
     }
     this.explosionRings = this.explosionRings.filter((ring) => ring.timer > 0);
 
+    for (const chain of this.lightningChains) {
+      chain.timer -= dt;
+    }
+    this.lightningChains = this.lightningChains.filter(
+      (chain) => chain.timer > 0,
+    );
+
     if (this.damageFlash) {
       this.damageFlash.timer -= dt;
       if (this.damageFlash.timer <= 0) {
@@ -286,6 +338,53 @@ export class VFXManager {
       ctx.beginPath();
       ctx.arc(ring.x, ring.y, radius * 0.72, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    for (const chain of this.lightningChains) {
+      const ratio = Math.max(0, Math.min(1, chain.timer / chain.duration));
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Lớp 1: viền phát sáng ngoài 4px
+      ctx.globalAlpha = ratio * 0.85;
+      ctx.strokeStyle = chain.color;
+      ctx.lineWidth = 4;
+      for (const poly of chain.segments) {
+        ctx.beginPath();
+        ctx.moveTo(poly[0].x, poly[0].y);
+        for (let i = 1; i < poly.length; i += 1) {
+          ctx.lineTo(poly[i].x, poly[i].y);
+        }
+        ctx.stroke();
+      }
+
+      // Lớp 2: lõi trắng sáng 1.8px
+      ctx.globalAlpha = ratio;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      for (const poly of chain.segments) {
+        ctx.beginPath();
+        ctx.moveTo(poly[0].x, poly[0].y);
+        for (let i = 1; i < poly.length; i += 1) {
+          ctx.lineTo(poly[i].x, poly[i].y);
+        }
+        ctx.stroke();
+      }
+
+      // Điểm nổ sét sáng tại các mục tiêu trúng đòn
+      for (const node of chain.nodes) {
+        ctx.globalAlpha = ratio * 0.65;
+        ctx.fillStyle = chain.color;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, 7 * ratio + 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = ratio;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, 3 * ratio + 1, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     ctx.textAlign = 'center';
@@ -369,6 +468,7 @@ export class VFXManager {
     this.floatingTexts = [];
     this.particles = [];
     this.explosionRings = [];
+    this.lightningChains = [];
     this.damageFlash = null;
   }
 

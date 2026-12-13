@@ -20,7 +20,7 @@
         <div class="controls-grid">
           <div class="control-item"><kbd>WASD</kbd><span>Di chuyển</span></div>
           <div class="control-item"><kbd>Chuột trái</kbd><span>Bắn</span></div>
-          <div class="control-item"><kbd>Space</kbd><span>Lướt né đạn</span></div>
+          <div class="control-item"><kbd>Space</kbd><span>Kỹ năng Anh hùng</span></div>
           <div class="control-item"><kbd>Q / Cuộn chuột</kbd><span>Đổi vũ khí</span></div>
           <div class="control-item"><kbd>E</kbd><span>Mở rương / Vào cổng</span></div>
           <div class="control-item"><kbd>T</kbd><span>Bật/tắt Auto-Aim</span></div>
@@ -54,6 +54,10 @@
 
         <div class="stats-box">
           <div class="stat-row">
+            <span class="stat-label">Anh hùng</span>
+            <span id="victory-hero" class="stat-value">Hiệp Sĩ</span>
+          </div>
+          <div class="stat-row">
             <span class="stat-label">Thời gian hoàn thành</span>
             <span id="victory-time" class="stat-value">00:00</span>
           </div>
@@ -82,6 +86,10 @@
 
         <div class="stats-box">
           <div class="stat-row">
+            <span class="stat-label">Anh hùng</span>
+            <span id="gameover-hero" class="stat-value">Hiệp Sĩ</span>
+          </div>
+          <div class="stat-row">
             <span class="stat-label">Tầng đạt được</span>
             <span id="gameover-room" class="stat-value">1-1</span>
           </div>
@@ -102,6 +110,19 @@
       </div>
     </div>
 
+    <!-- Hero Selection Screen -->
+    <div id="screen-hero-select" class="screen-overlay hidden">
+      <div class="menu-card hero-modal">
+        <h2 class="menu-title title-hero">CHỌN ANH HÙNG</h2>
+        <p class="menu-subtitle">Mỗi anh hùng có chỉ số, vũ khí khởi đầu và kỹ năng [Space] riêng (Phím 1 / 2 / 3)</p>
+        <div id="hero-cards-container" class="hero-cards"></div>
+        <div class="hero-actions">
+          <button id="btn-hero-back" type="button" class="menu-btn">QUAY LẠI [Esc]</button>
+          <button id="btn-hero-confirm" type="button" class="menu-btn primary">XUẤT PHÁT [Enter]</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Buff Selection Screen -->
     <div id="buff-screen" class="screen-overlay hidden">
       <div class="menu-card buff-modal">
@@ -113,7 +134,7 @@
   </div>
 
   <div class="bottom-bar">
-    <p class="controls-hint">WASD: Di chuyển | Chuột trái: Bắn | Space: Lướt | Q / Cuộn chuột: Đổi súng | E: Mở rương / Vào cổng | T: Đổi Auto-Aim | Esc: Tạm dừng | M: Tắt/Bật tiếng</p>
+    <p class="controls-hint">WASD: Di chuyển | Chuột trái: Bắn | Space: Kỹ năng | Q / Cuộn chuột: Đổi súng | E: Mở rương / Vào cổng | T: Đổi Auto-Aim | Esc: Tạm dừng | M: Tắt/Bật tiếng</p>
     <button id="btn-mute" type="button" class="mute-btn" title="Tắt/Bật âm thanh (Phím M)">🔊 [M]</button>
   </div>
   <script type="module" src="./js/main.js"></script>

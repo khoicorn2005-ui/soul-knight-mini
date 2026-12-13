@@ -64,6 +64,7 @@ export class Boss {
     this.speed = 85;
     this.active = true;
     this.hitFlashTimer = 0;
+    this.slowTimer = 0;
     this.contactCooldown = 0;
 
     this.isEnraged = false;
@@ -155,6 +156,24 @@ export class Boss {
   }
 
   /**
+   * Áp dụng hiệu ứng làm chậm 40% tốc độ di chuyển lên Boss trong duration giây (không đóng băng hoàn toàn).
+   * @param {number} duration
+   */
+  applyStun(duration) {
+    if (!this.active || duration <= 0) {
+      return;
+    }
+    this.slowTimer = Math.max(this.slowTimer, duration);
+    vfxManager.spawnFloatingText(
+      this.x,
+      this.y - 42,
+      'CHẬM!',
+      '#80d8ff',
+      13,
+    );
+  }
+
+  /**
    * Cập nhật AI 3 chiêu thức, di chuyển trượt tường/cột, sát thương chạm và hiệu ứng hạt nổ.
    * @param {number} dt
    * @param {import('./map.js').DungeonMap} map
@@ -181,6 +200,7 @@ export class Boss {
     }
 
     this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+    this.slowTimer = Math.max(0, this.slowTimer - dt);
     this.contactCooldown = Math.max(0, this.contactCooldown - dt);
 
     for (const ghost of this.chargeTrail) {
@@ -288,6 +308,15 @@ export class Boss {
         ctx.stroke();
       }
 
+      // Vòng điện xanh nhạt dưới chân Boss khi bị làm chậm bởi Pháp Sư
+      if (this.slowTimer > 0) {
+        ctx.strokeStyle = 'rgba(128, 216, 255, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(drawX, feetY - 2, 32, 13, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
       const framePrefix = this.isMoving ? 'boss_run' : 'boss_idle';
       const frameImg = assets.getAnimFrame(framePrefix, this.animFrame);
 
@@ -360,7 +389,8 @@ export class Boss {
       const dy = player.y - this.y;
       const dist = Math.hypot(dx, dy);
       if (dist > 1) {
-        const moveSpeed = this.isEnraged ? this.speed * 1.15 : this.speed;
+        const baseMove = this.isEnraged ? this.speed * 1.15 : this.speed;
+        const moveSpeed = this.slowTimer > 0 ? baseMove * 0.6 : baseMove;
         this.#moveAxis('x', (dx / dist) * moveSpeed * dt, map);
         this.#moveAxis('y', (dy / dist) * moveSpeed * dt, map);
       }
@@ -425,7 +455,7 @@ export class Boss {
         alpha: 0.45,
       });
 
-      const chargeSpeed = 480;
+      const chargeSpeed = this.slowTimer > 0 ? 480 * 0.6 : 480;
       const stepDist = chargeSpeed * Math.min(dt, Math.max(0, this.chargeTimer));
       const hitWall = this.#moveCharge(
         this.chargeDirX * stepDist,

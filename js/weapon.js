@@ -462,10 +462,15 @@ export class WeaponSystem {
   }
 
   /**
-   * Đưa kho vũ khí về mặc định ban đầu [Súng Lục, Shotgun], ô đang cầm = 0.
+   * Đưa kho vũ khí về danh sách vũ khí khởi đầu của Anh hùng đang chọn, ô đang cầm = 0.
+   * @param {string[]} [weaponIds=['pistol', 'shotgun']]
    */
-  resetWeapons() {
-    this.weapons = [WEAPONS.pistol, WEAPONS.shotgun];
+  resetWeapons(weaponIds = ['pistol', 'shotgun']) {
+    const resolved = Array.isArray(weaponIds)
+      ? weaponIds.map((id) => WEAPONS[id]).filter(Boolean).slice(0, 2)
+      : [];
+    this.weapons =
+      resolved.length > 0 ? resolved : [WEAPONS.pistol, WEAPONS.shotgun];
     this.currentIndex = 0;
     this.cooldown = 0;
     this.outOfEnergyTimer = 0;
@@ -575,24 +580,36 @@ export class WeaponSystem {
     const hasFireRate = Boolean(player.buffManager?.hasBuff('fire_rate'));
     const hasShotgunPlus = Boolean(player.buffManager?.hasBuff('shotgun_plus'));
     const hasBounce = Boolean(player.buffManager?.hasBuff('bounce'));
+    const forceCrit = Boolean(player.guaranteedCritTimer > 0);
+    const isDualWield = Boolean(player.dualWieldTimer > 0);
 
     player.energy = Math.max(0, player.energy - weapon.energyCost);
-    this.cooldown = hasFireRate ? weapon.fireRate * 0.78 : weapon.fireRate;
+    let nextCooldown = hasFireRate ? weapon.fireRate * 0.78 : weapon.fireRate;
+    if (weapon.type === 'melee' && isDualWield) {
+      nextCooldown *= 0.75;
+    }
+    this.cooldown = nextCooldown;
     this.recoilTimer = 0.08;
 
     const bulletOptions = hasBounce ? { bouncesLeft: 1 } : {};
+    const perpX = -Math.sin(aimAngle);
+    const perpY = Math.cos(aimAngle);
+    const barrelOffsets = isDualWield ? [-9, 9] : [0];
 
     if (weapon.type === 'melee') {
       const damage = hasShotgunPlus ? weapon.damage + 2 : weapon.damage;
+      const baseRange = weapon.meleeRange ?? 56;
+      const baseArc = weapon.meleeArc ?? Math.PI * 0.85;
       const slash = {
         angle: aimAngle,
-        range: weapon.meleeRange ?? 56,
-        arc: weapon.meleeArc ?? Math.PI * 0.85,
+        range: baseRange,
+        arc: baseArc,
         color: weapon.slashColor ?? '#e0f7fa',
         damage,
         critChance: weapon.critChance ?? 0.25,
         knockback: weapon.knockback ?? 90,
         dir: this.swingDir,
+        forceCrit,
         life: 0.15,
         maxLife: 0.15,
         hitTargets: new Set(),
@@ -608,6 +625,33 @@ export class WeaponSystem {
         map,
         mapCallbacks,
       );
+
+      if (isDualWield) {
+        const secondSlash = {
+          angle: aimAngle,
+          range: baseRange + 4,
+          arc: Math.min(Math.PI * 1.5, baseArc * 1.15),
+          color: weapon.slashColor ?? '#e0f7fa',
+          damage,
+          critChance: weapon.critChance ?? 0.25,
+          knockback: weapon.knockback ?? 90,
+          dir: -this.swingDir,
+          forceCrit,
+          life: 0.15,
+          maxLife: 0.15,
+          hitTargets: new Set(),
+          clearedBulletsCount: 0,
+        };
+        this.activeSlashes.push(secondSlash);
+        this.#processSlashHits(
+          secondSlash,
+          player,
+          bulletManager,
+          targets,
+          map,
+          mapCallbacks,
+        );
+      }
 
       this.swingDir *= -1;
       this.swingAnimTimer = this.swingAnimDuration;
@@ -629,46 +673,84 @@ export class WeaponSystem {
         const startAngle =
           waveCount > 1 ? aimAngle - waveSpread / 2 : aimAngle;
         const step = waveCount > 1 ? waveSpread / (waveCount - 1) : 0;
-        const muzzleX = player.x + Math.cos(aimAngle) * weapon.barrelLength;
-        const muzzleY = player.y + Math.sin(aimAngle) * weapon.barrelLength;
 
-        for (let i = 0; i < waveCount; i += 1) {
-          const angle = startAngle + step * i;
-          const isCrit = Math.random() < (weapon.critChance ?? 0.35);
-          const waveDamage = isCrit ? 10 : 5;
-          bulletManager.spawn(
-            muzzleX,
-            muzzleY,
-            angle,
-            440,
-            waveDamage,
-            7,
-            '#ff9800',
-            'player',
-            { ...bulletOptions, isCrit },
-          );
+        for (const offset of barrelOffsets) {
+          const muzzleX =
+            player.x + Math.cos(aimAngle) * weapon.barrelLength + perpX * offset;
+          const muzzleY =
+            player.y + Math.sin(aimAngle) * weapon.barrelLength + perpY * offset;
+
+          for (let i = 0; i < waveCount; i += 1) {
+            const angle = startAngle + step * i;
+            const isCrit =
+              forceCrit || Math.random() < (weapon.critChance ?? 0.35);
+            const waveDamage = isCrit ? 10 : 5;
+            bulletManager.spawn(
+              muzzleX,
+              muzzleY,
+              angle,
+              440,
+              waveDamage,
+              7,
+              '#ff9800',
+              'player',
+              { ...bulletOptions, isCrit },
+            );
+          }
+          vfxManager.spawnMuzzleFlash(muzzleX, muzzleY, aimAngle, '#ffb74d', 12);
         }
-        vfxManager.spawnMuzzleFlash(muzzleX, muzzleY, aimAngle, '#ffb74d', 12);
+      }
+
+      if (forceCrit) {
+        player.guaranteedCritTimer = 0;
       }
 
       return true;
     }
 
-    const muzzleX = player.x + Math.cos(aimAngle) * weapon.barrelLength;
-    const muzzleY = player.y + Math.sin(aimAngle) * weapon.barrelLength;
     const critChance = weapon.critChance ?? 0.1;
+    let firstMuzzleX = player.x + Math.cos(aimAngle) * weapon.barrelLength;
+    let firstMuzzleY = player.y + Math.sin(aimAngle) * weapon.barrelLength;
 
-    if (weapon.bulletCount > 1) {
-      const bulletCount = hasShotgunPlus
-        ? weapon.bulletCount + 2
-        : weapon.bulletCount;
-      const spread = hasShotgunPlus ? weapon.spread * 1.15 : weapon.spread;
-      const step = spread / (bulletCount - 1);
-      const startAngle = aimAngle - spread / 2;
-      for (let i = 0; i < bulletCount; i++) {
-        const angle = startAngle + step * i;
-        const isCrit = Math.random() < critChance;
-        const finalDamage = isCrit ? weapon.damage * 2 : weapon.damage;
+    for (let bIdx = 0; bIdx < barrelOffsets.length; bIdx += 1) {
+      const offset = barrelOffsets[bIdx];
+      const muzzleX =
+        player.x + Math.cos(aimAngle) * weapon.barrelLength + perpX * offset;
+      const muzzleY =
+        player.y + Math.sin(aimAngle) * weapon.barrelLength + perpY * offset;
+      if (bIdx === 0) {
+        firstMuzzleX = muzzleX;
+        firstMuzzleY = muzzleY;
+      }
+
+      if (weapon.bulletCount > 1) {
+        const bulletCount = hasShotgunPlus
+          ? weapon.bulletCount + 2
+          : weapon.bulletCount;
+        const spread = hasShotgunPlus ? weapon.spread * 1.15 : weapon.spread;
+        const step = spread / (bulletCount - 1);
+        const startAngle = aimAngle - spread / 2;
+        for (let i = 0; i < bulletCount; i++) {
+          const angle = startAngle + step * i;
+          const isCrit = forceCrit || Math.random() < critChance;
+          const finalDamage = isCrit ? weapon.damage * 2 : weapon.damage;
+          bulletManager.spawn(
+            muzzleX,
+            muzzleY,
+            angle,
+            weapon.bulletSpeed,
+            finalDamage,
+            weapon.bulletRadius,
+            weapon.bulletColor,
+            'player',
+            { ...bulletOptions, isCrit },
+          );
+        }
+      } else {
+        const baseDamage = hasShotgunPlus ? weapon.damage + 1 : weapon.damage;
+        const isCrit = forceCrit || Math.random() < critChance;
+        const finalDamage = isCrit ? baseDamage * 2 : baseDamage;
+        const angle = aimAngle + (Math.random() - 0.5) * weapon.spread;
         bulletManager.spawn(
           muzzleX,
           muzzleY,
@@ -681,46 +763,42 @@ export class WeaponSystem {
           { ...bulletOptions, isCrit },
         );
       }
-    } else {
-      const baseDamage = hasShotgunPlus ? weapon.damage + 1 : weapon.damage;
-      const isCrit = Math.random() < critChance;
-      const finalDamage = isCrit ? baseDamage * 2 : baseDamage;
-      const angle = aimAngle + (Math.random() - 0.5) * weapon.spread;
-      bulletManager.spawn(
-        muzzleX,
-        muzzleY,
-        angle,
-        weapon.bulletSpeed,
-        finalDamage,
-        weapon.bulletRadius,
-        weapon.bulletColor,
-        'player',
-        { ...bulletOptions, isCrit },
-      );
+
+      if (weapon.id === 'pistol') {
+        vfxManager.spawnMuzzleFlash(muzzleX, muzzleY, aimAngle, '#fff59d', 9);
+      } else if (weapon.id === 'smg') {
+        vfxManager.spawnMuzzleFlash(muzzleX, muzzleY, aimAngle, '#80deea', 8);
+      } else if (weapon.id === 'shotgun') {
+        vfxManager.spawnMuzzleFlash(muzzleX, muzzleY, aimAngle, '#ffb74d', 15);
+      } else if (weapon.id === 'staff') {
+        vfxManager.spawnMuzzleFlash(muzzleX, muzzleY, aimAngle, '#ea80fc', 13);
+      }
+    }
+
+    if (forceCrit) {
+      player.guaranteedCritTimer = 0;
     }
 
     if (weapon.id === 'pistol') {
       this.recoilOffset = 4;
-      vfxManager.spawnMuzzleFlash(muzzleX, muzzleY, aimAngle, '#fff59d', 9);
       vfxManager.addShake(1.2, 0.06);
       audioManager.play('shoot', { volume: 0.4, pitch: 1.0 });
     } else if (weapon.id === 'smg') {
       this.recoilOffset = 3;
-      vfxManager.spawnMuzzleFlash(muzzleX, muzzleY, aimAngle, '#80deea', 8);
       vfxManager.addShake(1.0, 0.05);
       audioManager.play('shoot', { volume: 0.32, pitch: 1.22, minInterval: 0.04 });
     } else if (weapon.id === 'shotgun') {
       this.recoilOffset = 7.5;
-      vfxManager.spawnMuzzleFlash(muzzleX, muzzleY, aimAngle, '#ffb74d', 15);
       vfxManager.addShake(4.2, 0.12);
       audioManager.play('shotgun', { volume: 0.55, pitch: 0.92 });
     } else if (weapon.id === 'staff') {
       this.recoilOffset = 5;
-      vfxManager.spawnMuzzleFlash(muzzleX, muzzleY, aimAngle, '#ea80fc', 13);
       vfxManager.addShake(2.5, 0.09);
       audioManager.play('shotgun', { volume: 0.45, pitch: 1.35 });
     }
 
+    void firstMuzzleX;
+    void firstMuzzleY;
     return true;
   }
 
@@ -810,7 +888,8 @@ export class WeaponSystem {
 
         slash.hitTargets.add(target);
 
-        const isCrit = Math.random() < (slash.critChance ?? 0.25);
+        const isCrit =
+          Boolean(slash.forceCrit) || Math.random() < (slash.critChance ?? 0.25);
         const dmg = isCrit ? slash.damage * 2 : slash.damage;
 
         if (typeof target.takeDamage === 'function') {

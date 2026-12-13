@@ -44,6 +44,26 @@ export const DUNGEON_ASSET_PATHS = Object.freeze({
   knight_run_2: './assets/images/dungeon/frames/knight_m_run_anim_f2.png',
   knight_run_3: './assets/images/dungeon/frames/knight_m_run_anim_f3.png',
 
+  // Du Hiệp (Rogue - Elf M, 16x28)
+  rogue_idle_0: './assets/images/dungeon/frames/elf_m_idle_anim_f0.png',
+  rogue_idle_1: './assets/images/dungeon/frames/elf_m_idle_anim_f1.png',
+  rogue_idle_2: './assets/images/dungeon/frames/elf_m_idle_anim_f2.png',
+  rogue_idle_3: './assets/images/dungeon/frames/elf_m_idle_anim_f3.png',
+  rogue_run_0: './assets/images/dungeon/frames/elf_m_run_anim_f0.png',
+  rogue_run_1: './assets/images/dungeon/frames/elf_m_run_anim_f1.png',
+  rogue_run_2: './assets/images/dungeon/frames/elf_m_run_anim_f2.png',
+  rogue_run_3: './assets/images/dungeon/frames/elf_m_run_anim_f3.png',
+
+  // Pháp Sư (Wizard - Wizzard M, 16x28)
+  wizard_idle_0: './assets/images/dungeon/frames/wizzard_m_idle_anim_f0.png',
+  wizard_idle_1: './assets/images/dungeon/frames/wizzard_m_idle_anim_f1.png',
+  wizard_idle_2: './assets/images/dungeon/frames/wizzard_m_idle_anim_f2.png',
+  wizard_idle_3: './assets/images/dungeon/frames/wizzard_m_idle_anim_f3.png',
+  wizard_run_0: './assets/images/dungeon/frames/wizzard_m_run_anim_f0.png',
+  wizard_run_1: './assets/images/dungeon/frames/wizzard_m_run_anim_f1.png',
+  wizard_run_2: './assets/images/dungeon/frames/wizzard_m_run_anim_f2.png',
+  wizard_run_3: './assets/images/dungeon/frames/wizzard_m_run_anim_f3.png',
+
   // Quái cận chiến (Chort, 16x23)
   melee_idle_0: './assets/images/dungeon/frames/chort_idle_anim_f0.png',
   melee_idle_1: './assets/images/dungeon/frames/chort_idle_anim_f1.png',

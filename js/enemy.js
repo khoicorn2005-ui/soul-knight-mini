@@ -73,6 +73,7 @@ export class Enemy {
 
     this.active = true;
     this.hitFlashTimer = 0;
+    this.stunTimer = 0;
     this.attackCooldown =
       this.type === 'ranged' ? 0.9 + Math.random() * 0.9 : 0;
 
@@ -108,6 +109,19 @@ export class Enemy {
   }
 
   /**
+   * Làm Choáng quái trong duration giây: đứng yên, không bắn và không gây sát thương chạm.
+   * @param {number} duration
+   */
+  applyStun(duration) {
+    if (!this.active || duration <= 0) {
+      return;
+    }
+    this.stunTimer = Math.max(this.stunTimer, duration);
+    this.chargeRatio = 0;
+    this.isMoving = false;
+  }
+
+  /**
    * Đánh dấu và kích hoạt callback sinh hạt pixel khi quái bị hạ gục (chỉ gọi một lần).
    * @returns {boolean}
    */
@@ -136,6 +150,14 @@ export class Enemy {
     }
 
     this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+
+    if (this.stunTimer > 0) {
+      this.stunTimer = Math.max(0, this.stunTimer - dt);
+      this.isMoving = false;
+      this.chargeRatio = 0;
+      return;
+    }
+
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
 
     const prevX = this.x;
@@ -280,6 +302,7 @@ export class Enemy {
       assets.drawSprite(ctx, frameImg, this.x, feetY, 2, {
         flipX: this.facingX < 0,
         flashWhite: isFlashing,
+        tintColor: !isFlashing && this.stunTimer > 0 && Math.floor(this.stunTimer * 12) % 2 === 0 ? '#80d8ff' : null,
       });
 
       // Đốm sáng năng lượng tím-đỏ lóe lên phía hướng về player ~0.35s trước khi quái đánh xa bắn
@@ -315,6 +338,18 @@ export class Enemy {
       if (this.hp < this.maxHp && this.hp > 0) {
         this.#drawHealthBar(ctx, drawX, top);
       }
+    }
+
+    if (this.stunTimer > 0) {
+      const stunTop = frameImg ? Math.round(feetY - 46) : top - 8;
+      const blink = Math.floor(this.stunTimer * 14) % 2 === 0;
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#0c0e16';
+      ctx.fillText('⚡', drawX + 1, stunTop - 5);
+      ctx.fillStyle = blink ? '#fff176' : '#80d8ff';
+      ctx.fillText('⚡', drawX, stunTop - 6);
     }
 
     ctx.restore();

@@ -1,6 +1,7 @@
 // Quản lý nhân vật người chơi: di chuyển 8 hướng, lướt né (dash), HP, giáp (shield) và năng lượng.
 
 import { WeaponSystem, drawPixelWeapon } from './weapon.js';
+import { getHeroById } from './heroes.js';
 import { assets } from './assets.js';
 import { audioManager } from './audio.js';
 import { vfxManager } from './vfx.js';
@@ -40,19 +41,21 @@ export class Player {
     this.y = y;
     this.canvas = canvas;
     this.buffManager = buffManager;
+    this.hero = getHeroById('knight');
 
     // Hitbox nhỏ hơn ô gạch 32px để dễ lách qua khe hở giữa các cột/thùng
     this.width = 22;
     this.height = 22;
-    this.speed = 210;
+    this.baseSpeed = this.hero.speed;
+    this.speed = this.baseSpeed;
 
-    // Chỉ số cơ bản theo GDD.md
-    this.hp = 6;
-    this.maxHp = 6;
-    this.shield = 5;
-    this.maxShield = 5;
-    this.energy = 100;
-    this.maxEnergy = 100;
+    // Chỉ số cơ bản theo Anh hùng đang chọn
+    this.maxHp = this.hero.maxHp;
+    this.hp = this.maxHp;
+    this.maxShield = this.hero.maxShield;
+    this.shield = this.maxShield;
+    this.maxEnergy = this.hero.maxEnergy;
+    this.energy = this.maxEnergy;
     this.gold = 0;
 
     this.facingX = 1;
@@ -67,7 +70,15 @@ export class Player {
     this.shieldRegenTick = 0;
     this.shieldRegenFlash = 0;
 
-    // Kỹ năng Lướt (Dash - phím Space)
+    // Kỹ năng chủ động theo Anh hùng (phím Space)
+    this.skillCooldown = 0;
+    this.skillMaxCooldown = this.hero.skill.cooldown;
+    this.dualWieldTimer = 0;
+    this.dualWieldDuration = this.hero.skill.duration || 4.5;
+    this.guaranteedCritTimer = 0;
+    this.skillRequested = false;
+
+    // Kỹ năng Lướt (Dành cho Rogue - Lộn Nhào)
     this.isDashing = false;
     this.dashTimer = 0;
     this.dashDuration = 0.18;
@@ -85,6 +96,7 @@ export class Player {
 
     this.inputEnabled = true;
     this.weaponSystem = new WeaponSystem();
+    this.weaponSystem.resetWeapons(this.hero.startWeapons);
 
     this.#bindInputEvents();
   }
@@ -101,6 +113,18 @@ export class Player {
   set aimAngle(angle) {
     this.#aimAngle = angle;
     this.facingX = Math.cos(angle) >= 0 ? 1 : -1;
+  }
+
+  /**
+   * Đổi Anh hùng hiện tại và nạp lại toàn bộ chỉ số gốc + vũ khí khởi đầu của Anh hùng đó.
+   * @param {string} heroId
+   * @returns {object}
+   */
+  setHero(heroId) {
+    this.hero = getHeroById(heroId);
+    this.resetStats();
+    this.weaponSystem.resetWeapons(this.hero.startWeapons);
+    return this.hero;
   }
 
   /**
@@ -125,17 +149,26 @@ export class Player {
    * @returns {number}
    */
   getMoveSpeed() {
-    return this.hasBuff('swift_dash') ? this.speed * 1.15 : this.speed;
+    const base = this.baseSpeed ?? this.speed;
+    return this.hasBuff('swift_dash') ? base * 1.15 : base;
   }
 
   /**
-   * Thời gian hồi chiêu Lướt tối đa sau khi tính Buff 'swift_dash'.
+   * Thời gian hồi chiêu Kỹ năng [Space] tối đa sau khi tính Buff 'swift_dash'.
+   * @returns {number}
+   */
+  getSkillMaxCooldown() {
+    return this.hasBuff('swift_dash')
+      ? this.skillMaxCooldown * 0.7
+      : this.skillMaxCooldown;
+  }
+
+  /**
+   * Thời gian hồi chiêu Lướt tối đa (alias tương thích ngược tới getSkillMaxCooldown).
    * @returns {number}
    */
   getDashMaxCooldown() {
-    return this.hasBuff('swift_dash')
-      ? this.dashMaxCooldown * 0.7
-      : this.dashMaxCooldown;
+    return this.getSkillMaxCooldown();
   }
 
   /**
@@ -270,15 +303,20 @@ export class Player {
   }
 
   /**
-   * Khôi phục toàn bộ chỉ số và đặt lại các bộ đếm về trạng thái ban đầu.
+   * Khôi phục toàn bộ chỉ số theo Anh hùng đang chọn và đặt lại các bộ đếm về trạng thái ban đầu.
    */
   resetStats() {
-    this.maxHp = 6;
-    this.hp = 6;
-    this.maxShield = 5;
-    this.shield = 5;
-    this.maxEnergy = 100;
-    this.energy = 100;
+    const hero = this.hero ?? getHeroById('knight');
+    this.maxHp = hero.maxHp;
+    this.hp = this.maxHp;
+    this.maxShield = hero.maxShield;
+    this.shield = this.maxShield;
+    this.maxEnergy = hero.maxEnergy;
+    this.energy = this.maxEnergy;
+    this.baseSpeed = hero.speed;
+    this.speed = hero.speed;
+    this.skillMaxCooldown = hero.skill.cooldown;
+    this.dualWieldDuration = hero.skill.duration || 4.5;
     this.gold = 0;
 
     this.hitFlashTimer = 0;
@@ -286,6 +324,11 @@ export class Player {
     this.shieldRegenDelay = 0;
     this.shieldRegenTick = 0;
     this.shieldRegenFlash = 0;
+
+    this.skillCooldown = 0;
+    this.dualWieldTimer = 0;
+    this.guaranteedCritTimer = 0;
+    this.skillRequested = false;
 
     this.isDashing = false;
     this.dashTimer = 0;
@@ -301,6 +344,7 @@ export class Player {
     this.weaponSystem.cooldown = 0;
     this.weaponSystem.outOfEnergyTimer = 0;
     this.weaponSystem.recoilOffset = 0;
+    this.weaponSystem.swingAnimTimer = 0;
   }
 
   /**
@@ -309,6 +353,127 @@ export class Player {
   resetInputs() {
     this.keys.clear();
     this.isFiring = false;
+    this.skillRequested = false;
+  }
+
+  /**
+   * Kích hoạt kỹ năng chủ động [Space] riêng biệt của từng Anh hùng.
+   * @param {Array<object>} [targets=[]]
+   * @param {import('./map.js').DungeonMap | null} [map=null]
+   * @returns {boolean} True nếu kỹ năng được kích hoạt thành công.
+   */
+  activateSkill(targets = [], map = null) {
+    void map;
+    if (this.hp <= 0 || this.skillCooldown > 0 || this.isDashing) {
+      return false;
+    }
+
+    const skillId = this.hero?.skill?.id ?? 'dual_wield';
+    const effectiveCooldown = this.getSkillMaxCooldown();
+
+    if (skillId === 'dual_wield') {
+      this.dualWieldTimer = this.hero.skill.duration || 4.5;
+      this.skillCooldown = effectiveCooldown;
+      vfxManager.spawnBurst(this.x, this.y, '#ffb74d', 14, 150, 0.35);
+      vfxManager.spawnFloatingText(
+        this.x,
+        this.y - 26,
+        'SONG THỦ!',
+        '#ffd54f',
+        15,
+      );
+      vfxManager.addShake(3.5, 0.14);
+      audioManager.play('chest', { volume: 0.48, pitch: 1.25, minInterval: 0 });
+      return true;
+    }
+
+    if (skillId === 'dash') {
+      this.#startDash();
+      this.skillCooldown = effectiveCooldown;
+      this.dashCooldown = effectiveCooldown;
+      this.guaranteedCritTimer = 1.8;
+      return true;
+    }
+
+    if (skillId === 'chain_lightning') {
+      const aliveTargets = Array.isArray(targets)
+        ? targets.filter((t) => t && t.active !== false)
+        : [];
+      const hitList = [];
+      const hitSet = new Set();
+
+      // Mục tiêu đầu tiên trong bán kính 300px quanh Pháp Sư
+      let anchorX = this.x;
+      let anchorY = this.y;
+      let maxJumpDist = 300;
+
+      for (let jump = 0; jump < 4; jump += 1) {
+        let nearest = null;
+        let nearestDist = maxJumpDist;
+        for (const candidate of aliveTargets) {
+          if (hitSet.has(candidate)) {
+            continue;
+          }
+          const d = Math.hypot(candidate.x - anchorX, candidate.y - anchorY);
+          if (d <= nearestDist) {
+            nearestDist = d;
+            nearest = candidate;
+          }
+        }
+        if (!nearest) {
+          break;
+        }
+        hitSet.add(nearest);
+        hitList.push(nearest);
+        anchorX = nearest.x;
+        anchorY = nearest.y;
+        maxJumpDist = 220;
+      }
+
+      if (hitList.length === 0) {
+        vfxManager.spawnFloatingText(
+          this.x,
+          this.y - 24,
+          'Không có mục tiêu!',
+          '#b0bec5',
+          12,
+        );
+        return false;
+      }
+
+      this.skillCooldown = effectiveCooldown;
+      const dmg = this.hasBuff('shotgun_plus') ? 10 : 8;
+      const hitPoints = [];
+
+      for (const target of hitList) {
+        hitPoints.push({ x: target.x, y: target.y });
+        if (typeof target.takeDamage === 'function') {
+          target.takeDamage(dmg);
+        }
+        if (target.active !== false && typeof target.applyStun === 'function') {
+          target.applyStun(1.2);
+        }
+        vfxManager.spawnFloatingText(
+          target.x,
+          target.y - 20,
+          `-${dmg}⚡`,
+          '#80d8ff',
+          15,
+        );
+        vfxManager.spawnBurst(target.x, target.y, '#80d8ff', 8, 130, 0.28);
+      }
+
+      vfxManager.spawnLightningChain(
+        [{ x: this.x, y: this.y }, ...hitPoints],
+        '#80d8ff',
+        0.3,
+      );
+      vfxManager.addShake(4.5, 0.16);
+      audioManager.play('shotgun', { volume: 0.5, pitch: 1.65, minInterval: 0 });
+      return true;
+    }
+
+    return false;
   }
 
   /**
@@ -327,7 +492,15 @@ export class Player {
     this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
     this.invulnerableTimer = Math.max(0, this.invulnerableTimer - dt);
     this.shieldRegenFlash = Math.max(0, this.shieldRegenFlash - dt);
-    this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+    this.skillCooldown = Math.max(0, this.skillCooldown - dt);
+    this.dashCooldown = this.skillCooldown;
+    this.dualWieldTimer = Math.max(0, this.dualWieldTimer - dt);
+    this.guaranteedCritTimer = Math.max(0, this.guaranteedCritTimer - dt);
+
+    if (this.skillRequested) {
+      this.skillRequested = false;
+      this.activateSkill(targets, map);
+    }
 
     // Làm mờ dần và xóa các bóng mờ vệt lướt cũ
     for (const ghost of this.dashTrail) {
@@ -446,13 +619,30 @@ export class Player {
 
     ctx.save();
 
+    // Hào quang vàng cam nhấp nháy dưới chân Knight khi đang bật Song Thủ
+    if (this.dualWieldTimer > 0) {
+      const pulse = 0.35 + Math.sin(this.dualWieldTimer * 16) * 0.18;
+      ctx.fillStyle = `rgba(255, 183, 77, ${pulse.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(drawX, this.y + this.height / 2 + 2, 16, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#ffd54f';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(drawX, this.y + this.height / 2 + 2, 16, 7, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     // Bóng tròn tối bán trong suốt ngay dưới chân nhân vật
     ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
     ctx.beginPath();
     ctx.ellipse(drawX, this.y + this.height / 2 + 2, 11, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const framePrefix = this.isMoving ? 'knight_run' : 'knight_idle';
+    const framePrefix = this.isMoving
+      ? this.hero.spriteRunPrefix
+      : this.hero.spriteIdlePrefix;
     const frameImg = assets.getAnimFrame(framePrefix, this.animFrame);
 
     if (frameImg) {
@@ -507,6 +697,17 @@ export class Player {
     ctx.globalAlpha = alpha;
     this.#drawWeapon(ctx, drawX, drawY);
 
+    if (this.guaranteedCritTimer > 0) {
+      const blink = Math.floor(this.guaranteedCritTimer * 14) % 2 === 0;
+      const sx = Math.round(drawX + this.facingX * 10);
+      const sy = Math.round(drawY - 16);
+      ctx.fillStyle = blink ? '#ffab00' : '#ffd54f';
+      ctx.fillRect(sx - 4, sy - 1, 8, 2);
+      ctx.fillRect(sx - 1, sy - 4, 2, 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sx - 1, sy - 1, 2, 2);
+    }
+
     ctx.restore();
 
     this.weaponSystem.drawSlashes(ctx, this);
@@ -526,7 +727,9 @@ export class Player {
     }
 
     for (const ghost of this.dashTrail) {
-      const ghostPrefix = ghost.isMoving ? 'knight_run' : 'knight_idle';
+      const ghostPrefix = ghost.isMoving
+        ? this.hero.spriteRunPrefix
+        : this.hero.spriteIdlePrefix;
       const ghostImg = assets.getAnimFrame(ghostPrefix, ghost.animFrame ?? 0);
 
       if (ghostImg) {
@@ -575,36 +778,42 @@ export class Player {
     const weapon = this.weaponSystem.getCurrentWeapon();
     const handX = drawX + Math.cos(this.#aimAngle) * 3;
     const handY = drawY + 4 + Math.sin(this.#aimAngle) * 2;
+    const offsets = this.dualWieldTimer > 0 ? [-7, 7] : [0];
+    const perpX = -Math.sin(this.#aimAngle);
+    const perpY = Math.cos(this.#aimAngle);
 
-    ctx.save();
-    ctx.translate(handX, handY);
-    ctx.rotate(this.#aimAngle);
-    if (Math.cos(this.#aimAngle) < 0) {
-      ctx.scale(1, -1);
-    }
+    for (const offset of offsets) {
+      ctx.save();
+      ctx.translate(handX + perpX * offset, handY + perpY * offset);
+      ctx.rotate(this.#aimAngle);
+      if (Math.cos(this.#aimAngle) < 0) {
+        ctx.scale(1, -1);
+      }
 
-    if (weapon?.type === 'melee') {
-      const swingTimer = this.weaponSystem.swingAnimTimer ?? 0;
-      const swingDuration = this.weaponSystem.swingAnimDuration || 0.16;
-      const activeDir = -(this.weaponSystem.swingDir || 1);
-      if (swingTimer > 0) {
-        const progress = 1 - Math.max(0, Math.min(1, swingTimer / swingDuration));
-        const eased = 1 - (1 - progress) * (1 - progress);
-        const sweepAngle = (-0.95 + eased * 1.9) * activeDir;
-        ctx.rotate(sweepAngle);
+      if (weapon?.type === 'melee') {
+        const swingTimer = this.weaponSystem.swingAnimTimer ?? 0;
+        const swingDuration = this.weaponSystem.swingAnimDuration || 0.16;
+        const activeDir = -(this.weaponSystem.swingDir || 1);
+        if (swingTimer > 0) {
+          const progress =
+            1 - Math.max(0, Math.min(1, swingTimer / swingDuration));
+          const eased = 1 - (1 - progress) * (1 - progress);
+          const sweepAngle = (-0.95 + eased * 1.9) * activeDir;
+          ctx.rotate(sweepAngle);
+        } else {
+          // Tư thế thủ hơi nghiêng nhẹ trước khi vung kiếm/búa
+          ctx.rotate(-0.35 * (this.weaponSystem.swingDir || 1));
+        }
       } else {
-        // Tư thế thủ hơi nghiêng nhẹ trước khi vung kiếm/búa
-        ctx.rotate(-0.35 * (this.weaponSystem.swingDir || 1));
+        const recoilOffset = this.weaponSystem.recoilOffset ?? 0;
+        if (recoilOffset > 0) {
+          ctx.translate(-recoilOffset, 0);
+        }
       }
-    } else {
-      const recoilOffset = this.weaponSystem.recoilOffset ?? 0;
-      if (recoilOffset > 0) {
-        ctx.translate(-recoilOffset, 0);
-      }
-    }
 
-    drawPixelWeapon(ctx, weapon, assets);
-    ctx.restore();
+      drawPixelWeapon(ctx, weapon, assets);
+      ctx.restore();
+    }
   }
 
   #drawOutOfEnergyWarning(ctx, drawX, top) {
@@ -633,13 +842,8 @@ export class Player {
         }
         if (e.code === 'Space') {
           e.preventDefault();
-          if (
-            !e.repeat &&
-            !this.isDashing &&
-            this.dashCooldown <= 0 &&
-            this.hp > 0
-          ) {
-            this.#startDash();
+          if (!e.repeat && this.hp > 0) {
+            this.skillRequested = true;
           }
         }
         if (e.code === 'KeyQ' && !e.repeat && this.hp > 0) {

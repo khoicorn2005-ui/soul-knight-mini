@@ -1,6 +1,7 @@
 // Quản lý toàn bộ giao diện HUD trong trận đấu trên Canvas (960x576) theo phong cách retro pixel Soul Knight.
 
-import { RARITY_CONFIG } from './weapon.js';
+import { RARITY_CONFIG, WEAPONS } from './weapon.js';
+import { HERO_LIST } from './heroes.js';
 
 const PANEL_BG = 'rgba(16, 18, 28, 0.85)';
 const PANEL_BORDER = '#3a415a';
@@ -451,18 +452,41 @@ export class GameHUD {
     ctx.globalAlpha = this.getPanelAlpha(player, rect);
     this.#drawPanelFrame(ctx, rect);
 
-    // Nửa trên: thanh hồi chiêu kỹ năng Lướt (Space)
-    const dashReady = player.dashCooldown <= 0;
-    const dashMaxCooldown =
-      typeof player.getDashMaxCooldown === 'function'
-        ? player.getDashMaxCooldown()
-        : player.dashMaxCooldown;
-    const dashRatio = dashReady
-      ? 1
-      : 1 - player.dashCooldown / Math.max(0.001, dashMaxCooldown);
-    const dashLabel = dashReady
-      ? 'DASH [Space]: Sẵn sàng'
-      : `DASH [Space]: ${player.dashCooldown.toFixed(1)}s`;
+    // Nửa trên: thanh kỹ năng chủ động của Anh hùng đang chọn (Space)
+    const skill = player.hero?.skill ?? {
+      shortName: 'DASH',
+      cooldown: 1.5,
+      duration: 0,
+    };
+    const skillColor = player.hero?.accentColor ?? '#26a69a';
+    const cooldown = player.skillCooldown ?? player.dashCooldown ?? 0;
+    const maxCooldown =
+      typeof player.getSkillMaxCooldown === 'function'
+        ? player.getSkillMaxCooldown()
+        : typeof player.getDashMaxCooldown === 'function'
+          ? player.getDashMaxCooldown()
+          : player.dashMaxCooldown;
+
+    const isDualActive = (player.dualWieldTimer ?? 0) > 0;
+    const isSkillReady = cooldown <= 0;
+
+    let barRatio = 1;
+    let fillColor = skillColor;
+    let highlightColor = '#ffffff';
+    let skillLabel = `${skill.shortName} [Space]: Sẵn sàng`;
+
+    if (isDualActive) {
+      const dur = Math.max(0.001, player.dualWieldDuration || 4.5);
+      barRatio = Math.max(0, Math.min(1, player.dualWieldTimer / dur));
+      fillColor = '#ff9800';
+      highlightColor = '#ffe082';
+      skillLabel = `${skill.shortName}: ${player.dualWieldTimer.toFixed(1)}s`;
+    } else if (!isSkillReady) {
+      barRatio = 1 - cooldown / Math.max(0.001, maxCooldown);
+      fillColor = '#546e7a';
+      highlightColor = '#78909c';
+      skillLabel = `${skill.shortName} [Space]: ${cooldown.toFixed(1)}s`;
+    }
 
     this.#drawMeterBar(
       ctx,
@@ -470,11 +494,26 @@ export class GameHUD {
       rect.y + 7,
       innerW,
       16,
-      dashRatio,
-      dashReady ? '#26a69a' : '#546e7a',
-      dashReady ? '#4db6ac' : '#78909c',
-      dashLabel,
+      barRatio,
+      fillColor,
+      highlightColor,
+      skillLabel,
     );
+
+    // Nhãn báo hiệu Rogue đang giữ đòn đánh 100% Chí mạng
+    if ((player.guaranteedCritTimer ?? 0) > 0) {
+      const badgeX = rect.x + rect.w + 6;
+      const badgeY = rect.y + 5;
+      ctx.fillStyle = 'rgba(24, 16, 8, 0.92)';
+      ctx.fillRect(badgeX, badgeY, 82, 20);
+      ctx.strokeStyle = '#ffab00';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(badgeX + 0.5, badgeY + 0.5, 81, 19);
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      drawShadowText(ctx, 'CRIT 100%!', badgeX + 41, badgeY + 10.5, '#ffd54f');
+    }
 
     // Nửa dưới: chế độ ngắm hiện tại
     const aimY = rect.y + 27;
@@ -777,23 +816,34 @@ export class ScreenManager {
 
     this.screens = {
       MENU: getEl('screen-menu'),
+      HERO_SELECT: getEl('screen-hero-select'),
       PAUSED: getEl('screen-pause'),
       VICTORY: getEl('screen-victory'),
       GAME_OVER: getEl('screen-gameover'),
     };
+    this.heroCardsContainer = getEl('hero-cards-container');
+    this.heroCardEls = new Map();
     this.buffScreen = getEl('buff-screen');
     this.buffCardsContainer = getEl('buff-cards-container');
 
     this.statEls = {
+      victoryHero: getEl('victory-hero'),
       victoryTime: getEl('victory-time'),
       victoryKills: getEl('victory-kills'),
       victoryWeapon: getEl('victory-weapon'),
+      gameoverHero: getEl('gameover-hero'),
       gameoverRoom: getEl('gameover-room'),
       gameoverKills: getEl('gameover-kills'),
       gameoverTime: getEl('gameover-time'),
     };
 
     this.#bindButton(getEl('btn-start'), () => this.callbacks.onStart?.());
+    this.#bindButton(getEl('btn-hero-back'), () =>
+      this.callbacks.onHeroBack?.(),
+    );
+    this.#bindButton(getEl('btn-hero-confirm'), () =>
+      this.callbacks.onHeroConfirm?.(),
+    );
     this.#bindButton(getEl('btn-resume'), () => this.callbacks.onResume?.());
     this.#bindButton(getEl('btn-pause-restart'), () =>
       this.callbacks.onRestart?.(),
@@ -846,6 +896,9 @@ export class ScreenManager {
     }
 
     if (state === 'VICTORY') {
+      if (this.statEls.victoryHero) {
+        this.statEls.victoryHero.textContent = stats.heroName ?? 'Hiệp Sĩ';
+      }
       if (this.statEls.victoryTime) {
         this.statEls.victoryTime.textContent = formatTime(stats.time ?? 0);
       }
@@ -857,6 +910,9 @@ export class ScreenManager {
           stats.weaponName ?? 'Súng Lục';
       }
     } else if (state === 'GAME_OVER') {
+      if (this.statEls.gameoverHero) {
+        this.statEls.gameoverHero.textContent = stats.heroName ?? 'Hiệp Sĩ';
+      }
       if (this.statEls.gameoverRoom) {
         this.statEls.gameoverRoom.textContent = stats.roomLabel ?? '1-1';
       }
@@ -869,6 +925,105 @@ export class ScreenManager {
     }
 
     this.screens[state]?.classList.remove('hidden');
+  }
+
+  /**
+   * Đổ danh sách 3 thẻ Anh hùng lên màn hình chọn Anh hùng và đánh dấu thẻ đang chọn.
+   * @param {string} selectedHeroId
+   * @param {(heroId: string) => void} onSelectHero
+   */
+  renderHeroSelect(selectedHeroId, onSelectHero) {
+    if (!this.heroCardsContainer || typeof document === 'undefined') {
+      return;
+    }
+
+    this.heroCardsContainer.innerHTML = '';
+    this.heroCardEls.clear();
+
+    HERO_LIST.forEach((hero, index) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'hero-card';
+      if (hero.id === selectedHeroId) {
+        card.classList.add('selected');
+      }
+      card.style.setProperty('--hero-color', hero.accentColor || '#ffd54f');
+
+      const keyTag = document.createElement('span');
+      keyTag.className = 'hero-key';
+      keyTag.textContent = `[${index + 1}]`;
+
+      const selectedBadge = document.createElement('span');
+      selectedBadge.className = 'hero-selected-badge';
+      selectedBadge.textContent = 'ĐÃ CHỌN';
+
+      const spriteBox = document.createElement('div');
+      spriteBox.className = 'hero-sprite-box';
+      const img = document.createElement('img');
+      img.className = 'hero-sprite';
+      img.src = hero.previewFile;
+      img.alt = hero.name;
+      spriteBox.appendChild(img);
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'hero-name';
+      nameEl.textContent = hero.name;
+
+      const roleEl = document.createElement('div');
+      roleEl.className = 'hero-role';
+      roleEl.textContent = hero.role;
+
+      const statsEl = document.createElement('div');
+      statsEl.className = 'hero-stats';
+      statsEl.innerHTML = `<span class="hero-stat-hp">♥ ${hero.maxHp}</span><span class="hero-stat-sh">🛡 ${hero.maxShield}</span><span class="hero-stat-en">⚡ ${hero.maxEnergy}</span>`;
+
+      const weaponNames = hero.startWeapons
+        .map((id) => WEAPONS[id]?.name ?? id)
+        .join(' + ');
+      const weaponsEl = document.createElement('div');
+      weaponsEl.className = 'hero-weapons';
+      weaponsEl.textContent = `Vũ khí: ${weaponNames}`;
+
+      const skillBox = document.createElement('div');
+      skillBox.className = 'hero-skill-box';
+      const skillTitle = document.createElement('div');
+      skillTitle.className = 'hero-skill-title';
+      skillTitle.textContent = `[Space] ${hero.skill.name} (${hero.skill.cooldown}s)`;
+      const skillDesc = document.createElement('div');
+      skillDesc.className = 'hero-skill-desc';
+      skillDesc.textContent = hero.skill.description;
+      skillBox.append(skillTitle, skillDesc);
+
+      card.append(
+        keyTag,
+        selectedBadge,
+        spriteBox,
+        nameEl,
+        roleEl,
+        statsEl,
+        weaponsEl,
+        skillBox,
+      );
+      card.addEventListener('click', () => {
+        if (typeof card.blur === 'function') {
+          card.blur();
+        }
+        onSelectHero?.(hero.id);
+      });
+
+      this.heroCardEls.set(hero.id, card);
+      this.heroCardsContainer.appendChild(card);
+    });
+  }
+
+  /**
+   * Cập nhật viền sáng của thẻ Anh hùng đang được chọn.
+   * @param {string} heroId
+   */
+  updateSelectedHero(heroId) {
+    for (const [id, card] of this.heroCardEls.entries()) {
+      card.classList.toggle('selected', id === heroId);
+    }
   }
 
   /**

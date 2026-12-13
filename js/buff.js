@@ -71,7 +71,7 @@ export const BUFF_POOL = Object.freeze([
     icon: '»',
     color: '#66bb6a',
     description:
-      'Giảm 30% thời gian hồi chiêu Lướt (Space) và tăng +15% tốc độ di chuyển.',
+      'Giảm 30% hồi chiêu Kỹ năng (Space) và tăng +15% tốc độ di chuyển.',
   }),
 ]);
 

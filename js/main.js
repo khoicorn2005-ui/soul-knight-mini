@@ -7,6 +7,7 @@ import { LootManager } from './loot.js';
 import { Boss } from './boss.js';
 import { GameHUD, ScreenManager } from './ui.js';
 import { BuffManager } from './buff.js';
+import { HERO_LIST } from './heroes.js';
 import { assets } from './assets.js';
 import { audioManager } from './audio.js';
 import { vfxManager } from './vfx.js';
@@ -18,6 +19,7 @@ ctx.imageSmoothingEnabled = false;
 
 const GAME_STATES = Object.freeze({
   MENU: 'MENU',
+  HERO_SELECT: 'HERO_SELECT',
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
   BUFF_SELECT: 'BUFF_SELECT',
@@ -70,6 +72,7 @@ const lootManager = new LootManager();
 const hud = new GameHUD();
 
 let gameState = GAME_STATES.MENU;
+let selectedHeroId = 'knight';
 let runTime = 0;
 let enemiesDefeated = 0;
 let bossDefeatCounted = false;
@@ -89,9 +92,11 @@ let currentBuffChoices = [];
 let lastTime = null;
 
 const screenManager = new ScreenManager({
-  onStart: () => startNewGame(),
+  onStart: () => openHeroSelect(),
+  onHeroBack: () => openMainMenu(),
+  onHeroConfirm: () => startNewGame(selectedHeroId),
   onResume: () => togglePause(),
-  onRestart: () => startNewGame(),
+  onRestart: () => startNewGame(selectedHeroId),
   onMainMenu: () => openMainMenu(),
 });
 
@@ -306,17 +311,33 @@ function startRoom(roomIndex) {
 }
 
 /**
- * Bắt đầu một lượt chơi mới từ Phòng 1-1 và đặt lại toàn bộ chỉ số + thống kê.
+ * Mở màn hình chọn 1 trong 3 Anh hùng trước khi vào Phòng 1-1.
  */
-function startNewGame() {
+function openHeroSelect() {
+  player.resetInputs();
+  player.inputEnabled = false;
+  gameState = GAME_STATES.HERO_SELECT;
+  screenManager.renderHeroSelect(selectedHeroId, (heroId) => {
+    selectedHeroId = heroId;
+    screenManager.updateSelectedHero(selectedHeroId);
+    audioManager.play('pickup', { volume: 0.3, pitch: 1.25, minInterval: 0 });
+  });
+  screenManager.showScreen(GAME_STATES.HERO_SELECT);
+}
+
+/**
+ * Bắt đầu một lượt chơi mới từ Phòng 1-1 với Anh hùng đã chọn và đặt lại toàn bộ chỉ số + thống kê.
+ * @param {string} [heroId=selectedHeroId]
+ */
+function startNewGame(heroId = selectedHeroId) {
+  selectedHeroId = heroId || selectedHeroId || 'knight';
   buffManager.reset();
   pendingNextRoomIndex = null;
   currentBuffChoices = [];
   screenManager.hideBuffSelect();
 
-  player.resetStats();
+  player.setHero(selectedHeroId);
   player.resetInputs();
-  player.weaponSystem.resetWeapons();
   player.inputEnabled = true;
   aimSystem.lockedTarget = null;
 
@@ -344,9 +365,8 @@ function openMainMenu() {
   currentBuffChoices = [];
   screenManager.hideBuffSelect();
 
-  player.resetStats();
+  player.setHero(selectedHeroId);
   player.resetInputs();
-  player.weaponSystem.resetWeapons();
   player.x = 128;
   player.y = 288;
   player.inputEnabled = false;
@@ -517,7 +537,10 @@ if (typeof window !== 'undefined') {
     }
 
     if (e.code === 'Escape' && !e.repeat) {
-      if (
+      if (gameState === GAME_STATES.HERO_SELECT) {
+        e.preventDefault();
+        openMainMenu();
+      } else if (
         gameState === GAME_STATES.PLAYING ||
         gameState === GAME_STATES.PAUSED
       ) {
@@ -528,13 +551,34 @@ if (typeof window !== 'undefined') {
     }
 
     if (e.code === 'Enter' && !e.repeat) {
-      if (
-        gameState === GAME_STATES.MENU ||
+      if (gameState === GAME_STATES.MENU) {
+        e.preventDefault();
+        openHeroSelect();
+      } else if (gameState === GAME_STATES.HERO_SELECT) {
+        e.preventDefault();
+        startNewGame(selectedHeroId);
+      } else if (
         gameState === GAME_STATES.VICTORY ||
         gameState === GAME_STATES.GAME_OVER
       ) {
         e.preventDefault();
-        startNewGame();
+        startNewGame(selectedHeroId);
+      }
+      return;
+    }
+
+    if (
+      gameState === GAME_STATES.HERO_SELECT &&
+      !e.repeat &&
+      (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3')
+    ) {
+      e.preventDefault();
+      const heroIndex = Number(e.code.replace('Digit', '')) - 1;
+      const hero = HERO_LIST[heroIndex];
+      if (hero) {
+        selectedHeroId = hero.id;
+        screenManager.updateSelectedHero(selectedHeroId);
+        audioManager.play('pickup', { volume: 0.3, pitch: 1.25, minInterval: 0 });
       }
       return;
     }
@@ -658,6 +702,7 @@ function gameLoop(timestamp) {
       gameState = GAME_STATES.GAME_OVER;
       audioManager.play('hurt', { volume: 0.6, pitch: 0.6, minInterval: 0 });
       screenManager.showScreen(GAME_STATES.GAME_OVER, {
+        heroName: player.hero?.name ?? 'Hiệp Sĩ',
         roomLabel: ROOM_CONFIGS[currentRoomIndex].label,
         kills: enemiesDefeated,
         time: runTime,
@@ -668,6 +713,7 @@ function gameLoop(timestamp) {
       gameState = GAME_STATES.VICTORY;
       audioManager.play('chest', { volume: 0.6, pitch: 1.35, minInterval: 0 });
       screenManager.showScreen(GAME_STATES.VICTORY, {
+        heroName: player.hero?.name ?? 'Hiệp Sĩ',
         time: runTime,
         kills: enemiesDefeated,
         weaponName:
@@ -680,7 +726,7 @@ function gameLoop(timestamp) {
   ctx.fillStyle = '#121218';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  if (gameState === GAME_STATES.MENU) {
+  if (gameState === GAME_STATES.MENU || gameState === GAME_STATES.HERO_SELECT) {
     map.draw(ctx);
   } else {
     const shake = vfxManager.getShakeOffset();
