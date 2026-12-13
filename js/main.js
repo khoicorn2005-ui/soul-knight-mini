@@ -438,17 +438,18 @@ function gameLoop(timestamp) {
     roomBannerTimer = Math.max(0, roomBannerTimer - dt);
     toastTimer = Math.max(0, toastTimer - dt);
 
-    player.update(dt, map, bulletManager);
-
     const activeTargets = [...enemyManager.getActiveEnemies()];
     if (boss && boss.active) {
       activeTargets.push(boss);
     }
 
-    aimSystem.update(player, activeTargets);
+    player.update(dt, map, bulletManager, activeTargets);
+
+    const aliveTargets = activeTargets.filter((target) => target.active);
+    aimSystem.update(player, aliveTargets);
     player.aimAngle = aimSystem.aimAngle;
 
-    bulletManager.update(dt, map, activeTargets, player);
+    bulletManager.update(dt, map, aliveTargets, player);
     enemyManager.update(dt, map, player, bulletManager, (deadEnemy) => {
       enemiesDefeated += 1;
       const orbCount = Math.random() < 0.5 ? 2 : 3;

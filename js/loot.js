@@ -1,6 +1,6 @@
 // Quản lý vật phẩm rơi từ quái (Ngọc năng lượng), Rương vũ khí và Cổng dịch chuyển sang phòng tiếp theo.
 
-import { WEAPONS } from './weapon.js';
+import { WEAPONS, RARITY_CONFIG, drawPixelWeapon } from './weapon.js';
 import { assets } from './assets.js';
 import { audioManager } from './audio.js';
 import { vfxManager } from './vfx.js';
@@ -17,8 +17,16 @@ const ROOM_INNER_MAX_Y = 576 - 38;
  * @param {number} y
  * @param {string} text
  * @param {string} [borderColor='#ffd54f']
+ * @param {string} [textColor='#fffde7']
  */
-function drawPromptBadge(ctx, x, y, text, borderColor = '#ffd54f') {
+function drawPromptBadge(
+  ctx,
+  x,
+  y,
+  text,
+  borderColor = '#ffd54f',
+  textColor = '#fffde7',
+) {
   ctx.save();
   ctx.font = 'bold 11px monospace';
   ctx.textAlign = 'center';
@@ -39,78 +47,44 @@ function drawPromptBadge(ctx, x, y, text, borderColor = '#ffd54f') {
   ctx.lineWidth = 1;
   ctx.strokeRect(bx + 0.5, by + 0.5, width - 1, height - 1);
 
-  ctx.fillStyle = '#fffde7';
+  ctx.fillStyle = textColor;
   ctx.fillText(text, x, y + 0.5);
   ctx.restore();
 }
 
 /**
- * Vẽ hình dáng thu nhỏ của vũ khí đang trưng bày phía trên Rương đã mở.
+ * Vẽ vũ khí đang trưng bày phía trên Rương đã mở bằng drawPixelWeapon kèm vầng hào quang phẩm chất.
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} cx
  * @param {number} cy
  * @param {object} weapon
+ * @param {number} [floatTime=0]
  */
-function drawFloatingWeaponIcon(ctx, cx, cy, weapon) {
+function drawFloatingWeaponIcon(ctx, cx, cy, weapon, floatTime = 0) {
+  const rarityInfo = RARITY_CONFIG[weapon?.rarity] ?? RARITY_CONFIG.common;
+  const pulse = 1 + Math.sin(floatTime * 5) * 0.14;
+
   ctx.save();
   ctx.translate(Math.round(cx), Math.round(cy));
 
-  // Hào quang nhẹ theo màu đạn của vũ khí
-  ctx.fillStyle = weapon.bulletColor;
-  ctx.globalAlpha = 0.22;
+  // Hào quang phát sáng bồng bềnh theo màu phẩm chất của vũ khí
+  ctx.fillStyle = rarityInfo.glow;
   ctx.beginPath();
-  ctx.arc(0, 0, 14, 0, Math.PI * 2);
+  ctx.arc(0, 0, 17 * pulse, 0, Math.PI * 2);
   ctx.fill();
+
+  ctx.strokeStyle = rarityInfo.color;
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(0, 0, 15 * pulse, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.globalAlpha = 1;
 
-  const length = weapon.barrelLength ?? 18;
-  const left = -Math.round(length / 2);
-
-  if (weapon.id === 'staff') {
-    ctx.fillStyle = '#141824';
-    ctx.fillRect(left - 1, -2, length - 1, 5);
-    ctx.fillStyle = weapon.bodyColor;
-    ctx.fillRect(left, -1, length - 4, 3);
-    ctx.fillStyle = '#ffd54f';
-    ctx.fillRect(left + length - 7, -2, 3, 5);
-
-    ctx.fillStyle = '#141824';
-    ctx.beginPath();
-    ctx.arc(left + length - 2, 0, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = weapon.bulletColor;
-    ctx.beginPath();
-    ctx.arc(left + length - 2, 0, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(left + length - 2.5, -0.5, 1.5, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (weapon.id === 'smg') {
-    ctx.fillStyle = '#141824';
-    ctx.fillRect(left - 1, -4, length + 1, 7);
-    ctx.fillRect(left + 5, 2, 4, 5);
-    ctx.fillStyle = weapon.bodyColor;
-    ctx.fillRect(left, -3, length - 3, 4);
-    ctx.fillStyle = '#b0bec5';
-    ctx.fillRect(left + 1, -3, length - 6, 1);
-    ctx.fillStyle = weapon.bulletColor;
-    ctx.fillRect(left + length - 4, -2, 3, 2);
-  } else if (weapon.id === 'shotgun') {
-    ctx.fillStyle = '#141824';
-    ctx.fillRect(left - 1, -4, length + 1, 7);
-    ctx.fillStyle = weapon.bodyColor;
-    ctx.fillRect(left, -2, 8, 4);
-    ctx.fillStyle = '#455a64';
-    ctx.fillRect(left + 7, -3, length - 7, 4);
-  } else {
-    ctx.fillStyle = '#141824';
-    ctx.fillRect(left - 1, -4, length, 6);
-    ctx.fillStyle = '#4e342e';
-    ctx.fillRect(left, 1, 4, 5);
-    ctx.fillStyle = weapon.bodyColor;
-    ctx.fillRect(left, -3, length - 2, 4);
-  }
+  // Căn giữa ngang vũ khí dựa theo chiều dài nòng/lưỡi
+  const centerOffset = weapon.type === 'melee' ? -15 : -10;
+  ctx.translate(centerOffset, 0);
+  drawPixelWeapon(ctx, weapon, assets);
 
   ctx.restore();
 }
@@ -278,10 +252,12 @@ export class WeaponChest {
   /**
    * @param {number} [x=480]
    * @param {number} [y=288]
+   * @param {number} [roomIndex=0]
    */
-  constructor(x = 480, y = 288) {
+  constructor(x = 480, y = 288, roomIndex = 0) {
     this.x = x;
     this.y = y;
+    this.roomIndex = roomIndex;
     this.state = 'closed';
     this.weapon = null;
     this.interactRadius = 60;
@@ -310,19 +286,26 @@ export class WeaponChest {
     }
 
     if (this.state === 'closed') {
-      const candidates = [WEAPONS.smg, WEAPONS.staff];
+      const candidates = [
+        WEAPONS.knight_sword,
+        WEAPONS.smg,
+        WEAPONS.staff,
+        WEAPONS.war_hammer,
+        WEAPONS.flame_blade,
+      ];
       const unowned = candidates.filter(
         (weapon) => !player.weaponSystem.hasWeapon(weapon.id),
       );
       const pool = unowned.length > 0 ? unowned : candidates;
-      this.weapon = pool[Math.floor(Math.random() * pool.length)];
+      this.weapon = this.#pickWeightedWeapon(pool);
       this.state = 'opened';
       audioManager.play('chest', { volume: 0.5, pitch: 1.0 });
 
+      const rarityInfo = RARITY_CONFIG[this.weapon.rarity] ?? RARITY_CONFIG.common;
       return {
         type: 'chest_open',
         weapon: this.weapon,
-        message: `Mở rương: ${this.weapon.name} (${this.weapon.energyCost} EN)!`,
+        message: `Mở rương: ${this.weapon.name} [${rarityInfo.label} • ${this.weapon.energyCost} EN]!`,
       };
     }
 
@@ -332,11 +315,13 @@ export class WeaponChest {
       this.weapon = oldWeapon;
       audioManager.play('chest', { volume: 0.5, pitch: 1.0 });
 
+      const rarityInfo =
+        RARITY_CONFIG[equippedWeapon.rarity] ?? RARITY_CONFIG.common;
       return {
         type: 'weapon_swap',
         weapon: equippedWeapon,
         previousWeapon: oldWeapon,
-        message: `Đã trang bị: ${equippedWeapon.name}!`,
+        message: `Đã trang bị: ${equippedWeapon.name} [${rarityInfo.label}]!`,
       };
     }
 
@@ -384,7 +369,7 @@ export class WeaponChest {
       ctx.drawImage(chestImg, drawX - 16, drawY - 16, 32, 32);
       if (this.state === 'opened' && this.weapon) {
         const floatY = top - 16 + Math.sin(this.floatTime * 4) * 3.5;
-        drawFloatingWeaponIcon(ctx, drawX, floatY, this.weapon);
+        drawFloatingWeaponIcon(ctx, drawX, floatY, this.weapon, this.floatTime);
       }
     } else if (this.state === 'closed') {
       // Dự phòng khối màu khi ảnh chưa sẵn sàng
@@ -426,7 +411,7 @@ export class WeaponChest {
 
       if (this.weapon) {
         const floatY = top - 16 + Math.sin(this.floatTime * 4) * 3.5;
-        drawFloatingWeaponIcon(ctx, drawX, floatY, this.weapon);
+        drawFloatingWeaponIcon(ctx, drawX, floatY, this.weapon, this.floatTime);
       }
     }
 
@@ -436,15 +421,45 @@ export class WeaponChest {
       if (this.state === 'closed') {
         drawPromptBadge(ctx, drawX, top - 18, '[E] Mở rương', '#ffd54f');
       } else if (this.weapon) {
+        const rarityInfo =
+          RARITY_CONFIG[this.weapon.rarity] ?? RARITY_CONFIG.common;
         drawPromptBadge(
           ctx,
           drawX,
-          top - 34,
-          `[E] Đổi lấy ${this.weapon.name} (${this.weapon.energyCost} EN)`,
-          this.weapon.bulletColor ?? '#ffd54f',
+          top - 36,
+          `[E] Đổi: ${this.weapon.name} [${rarityInfo.label} • ${this.weapon.energyCost} EN]`,
+          rarityInfo.border,
+          rarityInfo.color,
         );
       }
     }
+  }
+
+  #pickWeightedWeapon(pool) {
+    const floorBonus = Math.max(0, this.roomIndex);
+    const weightsByRarity = {
+      common: 26,
+      uncommon: 28,
+      rare: 26,
+      epic: 14 + floorBonus * 6,
+      legendary: 6 + floorBonus * 5,
+    };
+
+    let totalWeight = 0;
+    const weighted = pool.map((weapon) => {
+      const weight = weightsByRarity[weapon.rarity] ?? 20;
+      totalWeight += weight;
+      return { weapon, weight };
+    });
+
+    let roll = Math.random() * totalWeight;
+    for (const entry of weighted) {
+      roll -= entry.weight;
+      if (roll <= 0) {
+        return entry.weapon;
+      }
+    }
+    return pool[pool.length - 1];
   }
 }
 
@@ -580,7 +595,7 @@ export class LootManager {
    */
   spawnRoomRewards(roomIndex, nextRoomLabel, player) {
     if (roomIndex < 3) {
-      this.weaponChest = new WeaponChest(480, 288);
+      this.weaponChest = new WeaponChest(480, 288, roomIndex);
     }
     if (nextRoomLabel) {
       this.portal = new Portal(832, 288, nextRoomLabel);

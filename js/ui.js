@@ -1,5 +1,7 @@
 // Quản lý toàn bộ giao diện HUD trong trận đấu trên Canvas (960x576) theo phong cách retro pixel Soul Knight.
 
+import { RARITY_CONFIG } from './weapon.js';
+
 const PANEL_BG = 'rgba(16, 18, 28, 0.85)';
 const PANEL_BORDER = '#3a415a';
 
@@ -511,6 +513,13 @@ export class GameHUD {
         continue;
       }
 
+      const rarityInfo =
+        RARITY_CONFIG[weapon.rarity] ?? RARITY_CONFIG.common;
+
+      // Vạch màu phẩm chất dọc mép trái mỗi ô vũ khí
+      ctx.fillStyle = rarityInfo.color;
+      ctx.fillRect(slotX + 1, slotY + 2, 3, slotH - 4);
+
       // Khối màu nhỏ đại diện màu thân và đầu đạn của vũ khí
       const swatchX = slotX + 27;
       const swatchY = slotY + 6;
@@ -534,7 +543,21 @@ export class GameHUD {
         costColor,
       );
 
-      // Tên vũ khí
+      // Nhãn gọn phân biệt Vũ khí Cận chiến với Súng
+      if (weapon.type === 'melee') {
+        ctx.font = 'bold 8px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        drawShadowText(
+          ctx,
+          'CẬN CHIẾN',
+          slotX + slotW / 2,
+          slotY + 15,
+          '#80deea',
+        );
+      }
+
+      // Tên vũ khí tô màu theo bậc phẩm chất
       ctx.font = 'bold 11px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -542,8 +565,8 @@ export class GameHUD {
         ctx,
         weapon.name,
         slotX + slotW / 2,
-        slotY + 30,
-        isActive ? '#fff8e1' : '#b0bec5',
+        slotY + 32,
+        rarityInfo.color,
       );
     }
 

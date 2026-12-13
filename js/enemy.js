@@ -595,7 +595,8 @@ export class EnemyManager {
     }
 
     for (const enemy of this.enemies) {
-      if (!enemy.active) {
+      if (!enemy.active || enemy.hp <= 0) {
+        enemy.active = false;
         enemy.markDeathHandled();
         if (!enemy.deathNotified) {
           enemy.deathNotified = true;

@@ -74,8 +74,11 @@ export const DUNGEON_ASSET_PATHS = Object.freeze({
   boss_run_2: './assets/images/dungeon/frames/big_demon_run_anim_f2.png',
   boss_run_3: './assets/images/dungeon/frames/big_demon_run_anim_f3.png',
 
-  // Vũ khí Pháp Trượng (8x30)
+  // Vũ khí Pháp Trượng (8x30) & Vũ khí Cận chiến
   weapon_staff: './assets/images/dungeon/frames/weapon_red_magic_staff.png',
+  weapon_knight_sword: './assets/images/dungeon/frames/weapon_knight_sword.png',
+  weapon_war_hammer: './assets/images/dungeon/frames/weapon_big_hammer.png',
+  weapon_flame_blade: './assets/images/dungeon/frames/weapon_lavish_sword.png',
 });
 
 /**

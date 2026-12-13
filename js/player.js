@@ -272,12 +272,13 @@ export class Player {
   }
 
   /**
-   * Cập nhật vị trí nhân vật, kỹ năng Lướt, tự hồi Giáp và bắn vũ khí.
+   * Cập nhật vị trí nhân vật, kỹ năng Lướt, tự hồi Giáp và bắn/chém vũ khí.
    * @param {number} dt Thời gian trôi qua giữa hai khung hình (giây).
    * @param {import('./map.js').DungeonMap} map Bản đồ hiện tại.
    * @param {import('./bullet.js').BulletManager | null} [bulletManager=null]
+   * @param {Array<object>} [targets=[]] Danh sách quái/Boss hiện còn sống cho vũ khí cận chiến.
    */
-  update(dt, map, bulletManager = null) {
+  update(dt, map, bulletManager = null, targets = []) {
     if (dt <= 0) {
       return;
     }
@@ -364,9 +365,9 @@ export class Player {
       this.animFrame = (this.animFrame + 1) % 4;
     }
 
-    this.weaponSystem.update(dt);
+    this.weaponSystem.update(dt, this, bulletManager, targets, map);
     if (this.isFiring && bulletManager) {
-      this.weaponSystem.tryFire(this, this.#aimAngle, bulletManager);
+      this.weaponSystem.tryFire(this, this.#aimAngle, bulletManager, targets, map);
     }
   }
 
@@ -460,6 +461,8 @@ export class Player {
 
     ctx.restore();
 
+    this.weaponSystem.drawSlashes(ctx, this);
+
     if (this.shieldRegenFlash > 0) {
       this.#drawShieldRegenRing(ctx, drawX, drawY);
     }
@@ -532,9 +535,24 @@ export class Player {
       ctx.scale(1, -1);
     }
 
-    const recoilOffset = this.weaponSystem.recoilOffset ?? 0;
-    if (recoilOffset > 0) {
-      ctx.translate(-recoilOffset, 0);
+    if (weapon?.type === 'melee') {
+      const swingTimer = this.weaponSystem.swingAnimTimer ?? 0;
+      const swingDuration = this.weaponSystem.swingAnimDuration || 0.16;
+      const activeDir = -(this.weaponSystem.swingDir || 1);
+      if (swingTimer > 0) {
+        const progress = 1 - Math.max(0, Math.min(1, swingTimer / swingDuration));
+        const eased = 1 - (1 - progress) * (1 - progress);
+        const sweepAngle = (-0.95 + eased * 1.9) * activeDir;
+        ctx.rotate(sweepAngle);
+      } else {
+        // Tư thế thủ hơi nghiêng nhẹ trước khi vung kiếm/búa
+        ctx.rotate(-0.35 * (this.weaponSystem.swingDir || 1));
+      }
+    } else {
+      const recoilOffset = this.weaponSystem.recoilOffset ?? 0;
+      if (recoilOffset > 0) {
+        ctx.translate(-recoilOffset, 0);
+      }
     }
 
     drawPixelWeapon(ctx, weapon, assets);

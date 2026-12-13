@@ -19,7 +19,7 @@ export class Bullet {
    * @param {number} damage
    * @param {string} color
    * @param {'player' | 'enemy'} [owner='player']
-   * @param {{ homing?: boolean, turnSpeed?: number, homingDuration?: number, speed?: number, bouncesLeft?: number }} [options={}]
+   * @param {{ homing?: boolean, turnSpeed?: number, homingDuration?: number, speed?: number, bouncesLeft?: number, isCrit?: boolean }} [options={}]
    */
   constructor(x, y, vx, vy, radius, damage, color, owner = 'player', options = {}) {
     this.x = x;
@@ -37,6 +37,7 @@ export class Bullet {
     this.homingTimer = options?.homingDuration || 2.2;
     this.speed = options?.speed ?? Math.hypot(vx, vy);
     this.bouncesLeft = Math.max(0, options?.bouncesLeft ?? 0);
+    this.isCrit = Boolean(options?.isCrit);
   }
 
   /**
@@ -166,15 +167,35 @@ export class Bullet {
             } else {
               enemy.hitFlashTimer = 0.12;
             }
-            audioManager.play('hit', { volume: 0.35, pitch: 1.15, minInterval: 0.04 });
-            vfxManager.spawnFloatingText(
-              enemy.x,
-              enemy.y - 18,
-              `-${this.damage}`,
-              this.damage >= 4 ? '#ffd54f' : '#ffffff',
-              this.damage >= 4 ? 14 : 12,
-            );
-            vfxManager.spawnBurst(this.x, this.y, this.color, 4, 90, 0.18);
+            if (this.isCrit) {
+              audioManager.play('hit', {
+                volume: 0.45,
+                pitch: 1.38,
+                minInterval: 0.04,
+              });
+              vfxManager.spawnFloatingText(
+                enemy.x,
+                enemy.y - 20,
+                `-${this.damage}!`,
+                '#ffab00',
+                16,
+              );
+              vfxManager.spawnBurst(this.x, this.y, '#ffd54f', 7, 125, 0.22);
+            } else {
+              audioManager.play('hit', {
+                volume: 0.35,
+                pitch: 1.15,
+                minInterval: 0.04,
+              });
+              vfxManager.spawnFloatingText(
+                enemy.x,
+                enemy.y - 18,
+                `-${this.damage}`,
+                this.damage >= 4 ? '#ffd54f' : '#ffffff',
+                this.damage >= 4 ? 14 : 12,
+              );
+              vfxManager.spawnBurst(this.x, this.y, this.color, 4, 90, 0.18);
+            }
             return { x: this.x, y: this.y, color: this.color, isTargetHit: true };
           }
         }
@@ -231,7 +252,7 @@ export class BulletManager {
    * @param {number} radius
    * @param {string} color
    * @param {'player' | 'enemy'} [owner='player']
-   * @param {{ homing?: boolean, turnSpeed?: number, homingDuration?: number, bouncesLeft?: number }} [options={}]
+   * @param {{ homing?: boolean, turnSpeed?: number, homingDuration?: number, bouncesLeft?: number, isCrit?: boolean }} [options={}]
    */
   spawn(x, y, angle, speed, damage, radius, color, owner = 'player', options = {}) {
     const vx = Math.cos(angle) * speed;
@@ -345,15 +366,24 @@ export class BulletManager {
         );
         ctx.fill();
       } else {
-        // Đạn phe người chơi: viền tối nhẹ giúp nổi bật trên nền gạch tối
-        ctx.fillStyle = '#141824';
+        // Đạn phe người chơi: sáng rực ánh vàng nếu là đạn Chí mạng (Crit)
+        const drawRadius = bullet.isCrit ? bullet.radius + 1 : bullet.radius;
+
+        if (bullet.isCrit) {
+          ctx.fillStyle = 'rgba(255, 213, 79, 0.35)';
+          ctx.beginPath();
+          ctx.arc(bullet.x, bullet.y, drawRadius + 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = bullet.isCrit ? '#ffd54f' : '#141824';
         ctx.beginPath();
-        ctx.arc(bullet.x, bullet.y, bullet.radius + 1.5, 0, Math.PI * 2);
+        ctx.arc(bullet.x, bullet.y, drawRadius + 1.5, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = bullet.color;
         ctx.beginPath();
-        ctx.arc(bullet.x, bullet.y, bullet.radius, 0, Math.PI * 2);
+        ctx.arc(bullet.x, bullet.y, drawRadius, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#ffffff';
@@ -361,7 +391,7 @@ export class BulletManager {
         ctx.arc(
           bullet.x - 0.5,
           bullet.y - 0.5,
-          Math.max(1.5, bullet.radius * 0.4),
+          Math.max(1.5, drawRadius * 0.4),
           0,
           Math.PI * 2,
         );
