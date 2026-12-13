@@ -19,7 +19,7 @@ export const BUFF_POOL = Object.freeze([
     icon: '✦',
     color: '#ffb74d',
     description:
-      'Shotgun và Pháp Trượng bắn thêm +2 tia; Súng Lục & Tiểu Liên tăng +1 sát thương.',
+      'Shotgun, Pháp Trượng & Liệt Hỏa Kiếm thêm +2 tia; Súng đơn +1 DMG, Cận chiến +2 DMG.',
   }),
   Object.freeze({
     id: 'fire_rate',
@@ -27,7 +27,8 @@ export const BUFF_POOL = Object.freeze([
     shortLabel: 'TỐC',
     icon: '⚡',
     color: '#fff176',
-    description: 'Tăng +22% tốc độ bắn cho tất cả vũ khí.',
+    description:
+      'Tăng +22% tốc độ tấn công cho tất cả súng và vũ khí cận chiến.',
   }),
   Object.freeze({
     id: 'blue_shield',

@@ -669,7 +669,7 @@ export class WeaponSystem {
 
       if (weapon.id === 'flame_blade' && bulletManager) {
         const waveCount = hasShotgunPlus ? 3 : 1;
-        const waveSpread = 0.34;
+        const waveSpread = 0.32;
         const startAngle =
           waveCount > 1 ? aimAngle - waveSpread / 2 : aimAngle;
         const step = waveCount > 1 ? waveSpread / (waveCount - 1) : 0;
