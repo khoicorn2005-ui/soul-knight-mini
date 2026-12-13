@@ -255,3 +255,97 @@ body {
   background: #e53935;
   border-color: #ffcdd2;
 }
+
+.buff-modal {
+  width: 780px;
+  max-width: 92%;
+  padding: 24px 26px 26px;
+  border-color: #ffd54f;
+}
+
+.title-buff {
+  color: #ffd54f;
+}
+
+.buff-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.buff-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 14px 18px;
+  background: #0e111b;
+  border: 2px solid #3c4563;
+  box-shadow:
+    inset 0 0 0 1px #1d2236,
+    0 4px 0 #090b12;
+  color: #e8ecf5;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.buff-card:hover {
+  background: #171c2d;
+  border-color: var(--buff-color, #ffd54f);
+  transform: translateY(-5px);
+  box-shadow:
+    inset 0 0 0 1px var(--buff-color, #ffd54f),
+    0 9px 0 #090b12,
+    0 0 18px rgba(255, 213, 79, 0.18);
+}
+
+.buff-card:active {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 0 #090b12;
+}
+
+.buff-key {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 6px;
+  font-family: "Courier New", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffd54f;
+  background: #1a2033;
+  border: 1px solid #495374;
+}
+
+.buff-icon {
+  width: 56px;
+  height: 56px;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--buff-color, #ffd54f);
+  background: #161b2b;
+  border: 2px solid var(--buff-color, #ffd54f);
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.55);
+  text-shadow: 1px 1px 0 #090b12;
+}
+
+.buff-name {
+  font-family: "Courier New", Consolas, monospace;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--buff-color, #fff8e1);
+  line-height: 1.3;
+}
+
+.buff-desc {
+  font-size: 12px;
+  line-height: 1.48;
+  color: #c2cbe0;
+}

@@ -60,6 +60,7 @@ export class GameHUD {
    * @param {{
    *   player: object,
    *   aimSystem?: object | null,
+   *   activeBuffs?: Array<object>,
    *   currentRoomIndex?: number,
    *   roomLabel?: string,
    *   waveText?: string,
@@ -79,6 +80,7 @@ export class GameHUD {
     const {
       player,
       aimSystem = null,
+      activeBuffs = player.buffManager?.activeBuffs ?? [],
       currentRoomIndex = 0,
       roomLabel = '1-1',
       waveText = '',
@@ -91,6 +93,9 @@ export class GameHUD {
     } = state;
 
     this.#drawSurvivalPanel(ctx, player);
+    if (Array.isArray(activeBuffs) && activeBuffs.length > 0) {
+      this.#drawActiveBuffsRow(ctx, player, activeBuffs);
+    }
     this.#drawFloorPanel(
       ctx,
       player,
@@ -175,9 +180,16 @@ export class GameHUD {
 
     if (player.shield < player.maxShield) {
       const regenLineY = shY + barH + 1;
+      const shieldRegenMaxDelay =
+        typeof player.getShieldRegenDelayMax === 'function'
+          ? player.getShieldRegenDelayMax()
+          : 4.0;
       const delayRatio =
         player.shieldRegenDelay > 0
-          ? Math.max(0, Math.min(1, 1 - player.shieldRegenDelay / 4.0))
+          ? Math.max(
+              0,
+              Math.min(1, 1 - player.shieldRegenDelay / shieldRegenMaxDelay),
+            )
           : Math.max(0, Math.min(1, player.shieldRegenTick ?? 0));
       ctx.fillStyle = '#182032';
       ctx.fillRect(barX, regenLineY, barW, 2);
@@ -199,6 +211,47 @@ export class GameHUD {
       '#81d4fa',
       `EN  ${player.energy}/${player.maxEnergy}`,
     );
+
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  #drawActiveBuffsRow(ctx, player, activeBuffs) {
+    const badgeSize = 24;
+    const gap = 6;
+    const startX = 12;
+    const startY = 84;
+    const totalW =
+      activeBuffs.length * badgeSize + Math.max(0, activeBuffs.length - 1) * gap;
+    const rowRect = { x: startX, y: startY, w: totalW, h: badgeSize };
+
+    ctx.save();
+    ctx.globalAlpha = this.getPanelAlpha(player, rowRect);
+
+    for (let i = 0; i < activeBuffs.length; i += 1) {
+      const buff = activeBuffs[i];
+      const bx = startX + i * (badgeSize + gap);
+      const by = startY;
+      const accent = buff?.color || '#ffd54f';
+
+      ctx.fillStyle = PANEL_BG;
+      ctx.fillRect(bx, by, badgeSize, badgeSize);
+
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 0.5, by + 0.5, badgeSize - 1, badgeSize - 1);
+
+      ctx.font = 'bold 13px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      drawShadowText(
+        ctx,
+        buff?.icon || buff?.shortLabel || '*',
+        bx + badgeSize / 2,
+        by + badgeSize / 2 + 1,
+        accent,
+      );
+    }
 
     ctx.globalAlpha = 1;
     ctx.restore();
@@ -359,9 +412,13 @@ export class GameHUD {
 
     // Nửa trên: thanh hồi chiêu kỹ năng Lướt (Space)
     const dashReady = player.dashCooldown <= 0;
+    const dashMaxCooldown =
+      typeof player.getDashMaxCooldown === 'function'
+        ? player.getDashMaxCooldown()
+        : player.dashMaxCooldown;
     const dashRatio = dashReady
       ? 1
-      : 1 - player.dashCooldown / Math.max(0.001, player.dashMaxCooldown);
+      : 1 - player.dashCooldown / Math.max(0.001, dashMaxCooldown);
     const dashLabel = dashReady
       ? 'DASH [Space]: Sẵn sàng'
       : `DASH [Space]: ${player.dashCooldown.toFixed(1)}s`;
@@ -662,6 +719,8 @@ export class ScreenManager {
       VICTORY: getEl('screen-victory'),
       GAME_OVER: getEl('screen-gameover'),
     };
+    this.buffScreen = getEl('buff-screen');
+    this.buffCardsContainer = getEl('buff-cards-container');
 
     this.statEls = {
       victoryTime: getEl('victory-time'),
@@ -712,6 +771,7 @@ export class ScreenManager {
     for (const screenEl of Object.values(this.screens)) {
       screenEl?.classList.add('hidden');
     }
+    this.buffScreen?.classList.add('hidden');
 
     if (state === 'PLAYING') {
       if (
@@ -747,6 +807,74 @@ export class ScreenManager {
     }
 
     this.screens[state]?.classList.remove('hidden');
+  }
+
+  /**
+   * Hiển thị màn hình chọn 1 trong 3 Buff Roguelike và gắn sự kiện click cho từng thẻ.
+   * @param {Array<object>} choices
+   * @param {(buff: object, index: number) => void} onSelect
+   */
+  showBuffSelect(choices, onSelect) {
+    for (const screenEl of Object.values(this.screens)) {
+      screenEl?.classList.add('hidden');
+    }
+
+    if (this.buffCardsContainer) {
+      this.buffCardsContainer.innerHTML = '';
+
+      if (typeof document !== 'undefined' && Array.isArray(choices)) {
+        choices.forEach((buff, index) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'buff-card';
+          card.style.setProperty('--buff-color', buff.color || '#ffd54f');
+
+          const keyTag = document.createElement('span');
+          keyTag.className = 'buff-key';
+          keyTag.textContent = `[${index + 1}]`;
+
+          const iconBox = document.createElement('div');
+          iconBox.className = 'buff-icon';
+          iconBox.textContent = buff.icon || buff.shortLabel || '★';
+
+          const nameEl = document.createElement('div');
+          nameEl.className = 'buff-name';
+          nameEl.textContent = buff.name || '';
+
+          const descEl = document.createElement('div');
+          descEl.className = 'buff-desc';
+          descEl.textContent = buff.description || '';
+
+          card.append(keyTag, iconBox, nameEl, descEl);
+          card.addEventListener('click', () => {
+            if (typeof card.blur === 'function') {
+              card.blur();
+            }
+            onSelect?.(buff, index);
+          });
+
+          this.buffCardsContainer.appendChild(card);
+        });
+      }
+    }
+
+    this.buffScreen?.classList.remove('hidden');
+  }
+
+  /**
+   * Ẩn màn hình chọn Buff và dọn các thẻ tạm thời.
+   */
+  hideBuffSelect() {
+    this.buffScreen?.classList.add('hidden');
+    if (this.buffCardsContainer) {
+      this.buffCardsContainer.innerHTML = '';
+    }
+    if (
+      typeof document !== 'undefined' &&
+      typeof document.activeElement?.blur === 'function'
+    ) {
+      document.activeElement.blur();
+    }
   }
 
   #bindButton(button, handler) {

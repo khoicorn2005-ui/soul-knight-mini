@@ -356,17 +356,26 @@ export class WeaponSystem {
       return false;
     }
 
+    const hasFireRate = Boolean(player.buffManager?.hasBuff('fire_rate'));
+    const hasShotgunPlus = Boolean(player.buffManager?.hasBuff('shotgun_plus'));
+    const hasBounce = Boolean(player.buffManager?.hasBuff('bounce'));
+
     player.energy = Math.max(0, player.energy - weapon.energyCost);
-    this.cooldown = weapon.fireRate;
+    this.cooldown = hasFireRate ? weapon.fireRate * 0.78 : weapon.fireRate;
     this.recoilTimer = 0.08;
 
     const muzzleX = player.x + Math.cos(aimAngle) * weapon.barrelLength;
     const muzzleY = player.y + Math.sin(aimAngle) * weapon.barrelLength;
+    const bulletOptions = hasBounce ? { bouncesLeft: 1 } : {};
 
     if (weapon.bulletCount > 1) {
-      const step = weapon.spread / (weapon.bulletCount - 1);
-      const startAngle = aimAngle - weapon.spread / 2;
-      for (let i = 0; i < weapon.bulletCount; i++) {
+      const bulletCount = hasShotgunPlus
+        ? weapon.bulletCount + 2
+        : weapon.bulletCount;
+      const spread = hasShotgunPlus ? weapon.spread * 1.15 : weapon.spread;
+      const step = spread / (bulletCount - 1);
+      const startAngle = aimAngle - spread / 2;
+      for (let i = 0; i < bulletCount; i++) {
         const angle = startAngle + step * i;
         bulletManager.spawn(
           muzzleX,
@@ -376,18 +385,23 @@ export class WeaponSystem {
           weapon.damage,
           weapon.bulletRadius,
           weapon.bulletColor,
+          'player',
+          bulletOptions,
         );
       }
     } else {
+      const damage = hasShotgunPlus ? weapon.damage + 1 : weapon.damage;
       const angle = aimAngle + (Math.random() - 0.5) * weapon.spread;
       bulletManager.spawn(
         muzzleX,
         muzzleY,
         angle,
         weapon.bulletSpeed,
-        weapon.damage,
+        damage,
         weapon.bulletRadius,
         weapon.bulletColor,
+        'player',
+        bulletOptions,
       );
     }
 

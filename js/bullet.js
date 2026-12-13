@@ -19,7 +19,7 @@ export class Bullet {
    * @param {number} damage
    * @param {string} color
    * @param {'player' | 'enemy'} [owner='player']
-   * @param {{ homing?: boolean, turnSpeed?: number, homingDuration?: number, speed?: number }} [options={}]
+   * @param {{ homing?: boolean, turnSpeed?: number, homingDuration?: number, speed?: number, bouncesLeft?: number }} [options={}]
    */
   constructor(x, y, vx, vy, radius, damage, color, owner = 'player', options = {}) {
     this.x = x;
@@ -36,6 +36,7 @@ export class Bullet {
     this.turnSpeed = options?.turnSpeed || 1.6;
     this.homingTimer = options?.homingDuration || 2.2;
     this.speed = options?.speed ?? Math.hypot(vx, vy);
+    this.bouncesLeft = Math.max(0, options?.bouncesLeft ?? 0);
   }
 
   /**
@@ -86,28 +87,69 @@ export class Bullet {
       this.vy = Math.sin(newAngle) * this.speed;
     }
 
-    const moveX = this.vx * dt;
-    const moveY = this.vy * dt;
-    const moveDist = Math.hypot(moveX, moveY);
+    const moveDist = Math.hypot(this.vx * dt, this.vy * dt);
     const maxStep = Math.max(4, this.radius);
     const steps = Math.max(1, Math.min(8, Math.ceil(moveDist / maxStep)));
+    const stepDt = dt / steps;
 
     for (let s = 0; s < steps; s += 1) {
-      this.x += moveX / steps;
-      this.y += moveY / steps;
+      const prevX = this.x;
+      const prevY = this.y;
+      const nextX = prevX + this.vx * stepDt;
+      const nextY = prevY + this.vy * stepDt;
 
-      if (
-        (map && map.isSolidAt(this.x, this.y)) ||
-        this.x < 0 ||
-        this.x > CANVAS_WIDTH ||
-        this.y < 0 ||
-        this.y > CANVAS_HEIGHT
-      ) {
-        this.active = false;
-        if (this.owner === 'player' && map && map.isSolidAt(this.x, this.y)) {
-          audioManager.play('hit', { volume: 0.22, pitch: 0.8, minInterval: 0.05 });
+      const hitSolid = Boolean(map && map.isSolidAt(nextX, nextY));
+      const outOfBounds =
+        nextX < 0 ||
+        nextX > CANVAS_WIDTH ||
+        nextY < 0 ||
+        nextY > CANVAS_HEIGHT;
+
+      if (hitSolid) {
+        if (this.owner === 'player' && this.bouncesLeft > 0) {
+          const hitX = map.isSolidAt(nextX, prevY);
+          const hitY = map.isSolidAt(prevX, nextY);
+          if (hitX) {
+            this.vx = -this.vx;
+          }
+          if (hitY) {
+            this.vy = -this.vy;
+          }
+          if (!hitX && !hitY) {
+            this.vx = -this.vx;
+            this.vy = -this.vy;
+          }
+          this.bouncesLeft -= 1;
+
+          const bouncedX = prevX + this.vx * stepDt;
+          const bouncedY = prevY + this.vy * stepDt;
+          if (!map.isSolidAt(bouncedX, bouncedY)) {
+            this.x = bouncedX;
+            this.y = bouncedY;
+          } else {
+            this.x = prevX;
+            this.y = prevY;
+          }
+
+          vfxManager.spawnBurst(nextX, nextY, this.color, 4, 80, 0.16);
+          audioManager.play('hit', { volume: 0.18, pitch: 1.35, minInterval: 0.04 });
+        } else {
+          this.x = nextX;
+          this.y = nextY;
+          this.active = false;
+          if (this.owner === 'player') {
+            audioManager.play('hit', { volume: 0.22, pitch: 0.8, minInterval: 0.05 });
+          }
+          return { x: this.x, y: this.y, color: this.color, isTargetHit: false };
         }
+      } else if (outOfBounds) {
+        this.x = nextX;
+        this.y = nextY;
+        this.active = false;
         return { x: this.x, y: this.y, color: this.color, isTargetHit: false };
+      } else {
+        this.x = nextX;
+        this.y = nextY;
       }
 
       if (this.owner === 'player') {
@@ -189,7 +231,7 @@ export class BulletManager {
    * @param {number} radius
    * @param {string} color
    * @param {'player' | 'enemy'} [owner='player']
-   * @param {{ homing?: boolean, turnSpeed?: number, homingDuration?: number }} [options={}]
+   * @param {{ homing?: boolean, turnSpeed?: number, homingDuration?: number, bouncesLeft?: number }} [options={}]
    */
   spawn(x, y, angle, speed, damage, radius, color, owner = 'player', options = {}) {
     const vx = Math.cos(angle) * speed;

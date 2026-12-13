@@ -6,6 +6,7 @@ import { EnemyManager } from './enemy.js';
 import { LootManager } from './loot.js';
 import { Boss } from './boss.js';
 import { GameHUD, ScreenManager } from './ui.js';
+import { BuffManager } from './buff.js';
 import { assets } from './assets.js';
 import { audioManager } from './audio.js';
 import { vfxManager } from './vfx.js';
@@ -19,6 +20,7 @@ const GAME_STATES = Object.freeze({
   MENU: 'MENU',
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
+  BUFF_SELECT: 'BUFF_SELECT',
   VICTORY: 'VICTORY',
   GAME_OVER: 'GAME_OVER',
 });
@@ -59,7 +61,8 @@ const BLOCKED_KEYS_WHEN_NOT_PLAYING = new Set([
 ]);
 
 const map = new DungeonMap();
-const player = new Player(128, 288, canvas);
+const buffManager = new BuffManager();
+const player = new Player(128, 288, canvas, buffManager);
 const aimSystem = new AimSystem(canvas);
 const bulletManager = new BulletManager();
 const enemyManager = new EnemyManager();
@@ -81,6 +84,8 @@ let toastTimer = 0;
 
 let boss = null;
 let victoryDelayTimer = 0;
+let pendingNextRoomIndex = null;
+let currentBuffChoices = [];
 let lastTime = null;
 
 const screenManager = new ScreenManager({
@@ -156,6 +161,11 @@ function startRoom(roomIndex) {
  * Bắt đầu một lượt chơi mới từ Phòng 1-1 và đặt lại toàn bộ chỉ số + thống kê.
  */
 function startNewGame() {
+  buffManager.reset();
+  pendingNextRoomIndex = null;
+  currentBuffChoices = [];
+  screenManager.hideBuffSelect();
+
   player.resetStats();
   player.resetInputs();
   player.weaponSystem.resetWeapons();
@@ -181,6 +191,11 @@ function startNewGame() {
  * Quay lại Start Menu và dựng sẵn nền phòng hầm ngục sạch đẹp phía sau.
  */
 function openMainMenu() {
+  buffManager.reset();
+  pendingNextRoomIndex = null;
+  currentBuffChoices = [];
+  screenManager.hideBuffSelect();
+
   player.resetStats();
   player.resetInputs();
   player.weaponSystem.resetWeapons();
@@ -239,6 +254,54 @@ function togglePause() {
     lastTime = performance.now();
     screenManager.showScreen(GAME_STATES.PLAYING);
   }
+}
+
+/**
+ * Mở màn hình chọn 1 trong 3 Buff Roguelike trước khi bước sang phòng tiếp theo.
+ * @param {number} nextRoomIndex
+ */
+function openBuffSelect(nextRoomIndex) {
+  const choices = buffManager.getRandomChoices(3);
+  if (choices.length === 0) {
+    startRoom(nextRoomIndex);
+    return;
+  }
+
+  pendingNextRoomIndex = nextRoomIndex;
+  currentBuffChoices = choices;
+  player.resetInputs();
+  player.inputEnabled = false;
+  gameState = GAME_STATES.BUFF_SELECT;
+  screenManager.showBuffSelect(choices, (selectedBuff) => {
+    selectBuff(selectedBuff);
+  });
+}
+
+/**
+ * Áp dụng Buff được chọn, ẩn bảng chọn Buff và chuyển sang phòng kế tiếp.
+ * @param {object} selectedBuff
+ */
+function selectBuff(selectedBuff) {
+  if (gameState !== GAME_STATES.BUFF_SELECT || !selectedBuff) {
+    return;
+  }
+
+  buffManager.addBuff(selectedBuff.id, player);
+  audioManager.play('chest', { volume: 0.5, pitch: 1.25, minInterval: 0 });
+
+  const targetRoom = pendingNextRoomIndex;
+  pendingNextRoomIndex = null;
+  currentBuffChoices = [];
+  screenManager.hideBuffSelect();
+
+  player.inputEnabled = true;
+  gameState = GAME_STATES.PLAYING;
+  lastTime = performance.now();
+
+  if (typeof targetRoom === 'number') {
+    startRoom(targetRoom);
+  }
+  showToast(`Đã nhận Buff: ${selectedBuff.name}!`, 2.4);
 }
 
 player.inputEnabled = false;
@@ -329,6 +392,20 @@ if (typeof window !== 'undefined') {
     }
 
     if (
+      gameState === GAME_STATES.BUFF_SELECT &&
+      !e.repeat &&
+      (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3')
+    ) {
+      e.preventDefault();
+      const choiceIndex = Number(e.code.replace('Digit', '')) - 1;
+      const chosen = currentBuffChoices[choiceIndex];
+      if (chosen) {
+        selectBuff(chosen);
+      }
+      return;
+    }
+
+    if (
       e.code === 'KeyE' &&
       !e.repeat &&
       gameState === GAME_STATES.PLAYING &&
@@ -337,8 +414,8 @@ if (typeof window !== 'undefined') {
       const result = lootManager.tryInteract(player);
       if (result) {
         if (result.type === 'portal') {
-          if (currentRoomIndex + 1 < ROOM_CONFIGS.length) {
-            startRoom(currentRoomIndex + 1);
+          if (currentRoomIndex < 3 && currentRoomIndex + 1 < ROOM_CONFIGS.length) {
+            openBuffSelect(currentRoomIndex + 1);
           }
         } else if (result.message) {
           showToast(result.message);
@@ -477,6 +554,7 @@ function gameLoop(timestamp) {
     hud.draw(ctx, {
       player,
       aimSystem,
+      activeBuffs: buffManager.activeBuffs,
       currentRoomIndex,
       roomLabel: ROOM_CONFIGS[currentRoomIndex].label,
       waveText: getWaveStatusText(),

@@ -33,11 +33,13 @@ export class Player {
    * @param {number} [x=480] Tọa độ tâm theo trục X (mặc định chính giữa canvas 960px).
    * @param {number} [y=288] Tọa độ tâm theo trục Y (mặc định chính giữa canvas 576px).
    * @param {HTMLCanvasElement | null} [canvas=null] Canvas để lắng nghe chuột bắn và cuộn đổi súng.
+   * @param {import('./buff.js').BuffManager | null} [buffManager=null]
    */
-  constructor(x = 960 / 2, y = 576 / 2, canvas = null) {
+  constructor(x = 960 / 2, y = 576 / 2, canvas = null, buffManager = null) {
     this.x = x;
     this.y = y;
     this.canvas = canvas;
+    this.buffManager = buffManager;
 
     // Hitbox nhỏ hơn ô gạch 32px để dễ lách qua khe hở giữa các cột/thùng
     this.width = 22;
@@ -101,6 +103,49 @@ export class Player {
   }
 
   /**
+   * Gắn BuffManager cho người chơi.
+   * @param {import('./buff.js').BuffManager | null} buffManager
+   */
+  setBuffManager(buffManager) {
+    this.buffManager = buffManager;
+  }
+
+  /**
+   * Kiểm tra người chơi có đang sở hữu Buff có mã id hay không.
+   * @param {string} id
+   * @returns {boolean}
+   */
+  hasBuff(id) {
+    return Boolean(this.buffManager && this.buffManager.hasBuff(id));
+  }
+
+  /**
+   * Tốc độ di chuyển thực tế sau khi tính Buff 'swift_dash'.
+   * @returns {number}
+   */
+  getMoveSpeed() {
+    return this.hasBuff('swift_dash') ? this.speed * 1.15 : this.speed;
+  }
+
+  /**
+   * Thời gian hồi chiêu Lướt tối đa sau khi tính Buff 'swift_dash'.
+   * @returns {number}
+   */
+  getDashMaxCooldown() {
+    return this.hasBuff('swift_dash')
+      ? this.dashMaxCooldown * 0.7
+      : this.dashMaxCooldown;
+  }
+
+  /**
+   * Thời gian chờ tự hồi Giáp sau khi tính Buff 'fast_shield'.
+   * @returns {number}
+   */
+  getShieldRegenDelayMax() {
+    return this.hasBuff('fast_shield') ? 2.5 : 4.0;
+  }
+
+  /**
    * Kích hoạt nhấp nháy báo hiệu nhân vật vừa bị quái chạm hoặc trúng đạn.
    */
   triggerHitFlash() {
@@ -124,9 +169,14 @@ export class Player {
 
     const hadShield = this.shield > 0;
     const prevHp = this.hp;
+    const hasBlueShield = this.hasBuff('blue_shield');
+    let blockedOverflow = false;
 
     if (this.shield >= amount) {
       this.shield -= amount;
+    } else if (hadShield && hasBlueShield) {
+      this.shield = 0;
+      blockedOverflow = true;
     } else {
       const overflow = amount - this.shield;
       this.shield = 0;
@@ -140,8 +190,8 @@ export class Player {
       vfxManager.spawnFloatingText(
         this.x,
         this.y - 24,
-        'VỠ GIÁP!',
-        '#81d4fa',
+        blockedOverflow ? 'CHẶN SÁT THƯƠNG!' : 'VỠ GIÁP!',
+        blockedOverflow ? '#64b5f6' : '#81d4fa',
         13,
       );
       vfxManager.triggerDamageFlash('rgba(129, 212, 250, 0.35)', 0.25);
@@ -161,9 +211,10 @@ export class Player {
       vfxManager.addShake(3, 0.1);
     }
 
-    this.invulnerableTimer = 0.6;
+    this.invulnerableTimer =
+      hadShield && this.shield === 0 && hasBlueShield ? 0.8 : 0.6;
     this.hitFlashTimer = 0.18;
-    this.shieldRegenDelay = 4.0;
+    this.shieldRegenDelay = this.getShieldRegenDelayMax();
     this.shieldRegenTick = 0;
     return true;
   }
@@ -183,9 +234,12 @@ export class Player {
    * Khôi phục toàn bộ chỉ số và đặt lại các bộ đếm về trạng thái ban đầu.
    */
   resetStats() {
-    this.hp = this.maxHp;
-    this.shield = this.maxShield;
-    this.energy = this.maxEnergy;
+    this.maxHp = 6;
+    this.hp = 6;
+    this.maxShield = 5;
+    this.shield = 5;
+    this.maxEnergy = 100;
+    this.energy = 100;
 
     this.hitFlashTimer = 0;
     this.invulnerableTimer = 0;
@@ -598,7 +652,7 @@ export class Player {
 
     this.isDashing = true;
     this.dashTimer = this.dashDuration;
-    this.dashCooldown = this.dashMaxCooldown;
+    this.dashCooldown = this.getDashMaxCooldown();
     audioManager.play('dash', { volume: 0.45 });
     vfxManager.spawnBurst(this.x, this.y + 10, '#cfd8dc', 6, 85, 0.25);
     this.dashTrail.push({
@@ -639,8 +693,9 @@ export class Player {
       dy /= length;
     }
 
-    const stepX = dx * this.speed * dt;
-    const stepY = dy * this.speed * dt;
+    const moveSpeed = this.getMoveSpeed();
+    const stepX = dx * moveSpeed * dt;
+    const stepY = dy * moveSpeed * dt;
 
     if (stepX !== 0) {
       this.#moveAxis('x', stepX, map);

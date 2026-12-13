@@ -168,17 +168,27 @@ export class EnergyOrb {
     }
 
     if (player && player.hp > 0) {
+      const hasMagnet = Boolean(
+        player.buffManager && player.buffManager.hasBuff('magnet_energy'),
+      );
+      const effectiveMagnetRange = hasMagnet
+        ? this.magnetRange * 2
+        : this.magnetRange;
+      const energyGain = hasMagnet
+        ? this.energyValue + 4
+        : this.energyValue;
+
       const dx = player.x - this.x;
       const dy = player.y - this.y;
       const dist = Math.hypot(dx, dy);
 
       if (dist < this.pickupRange) {
         if (typeof player.addEnergy === 'function') {
-          player.addEnergy(this.energyValue);
+          player.addEnergy(energyGain);
         } else {
           player.energy = Math.min(
             player.maxEnergy ?? 100,
-            (player.energy ?? 0) + this.energyValue,
+            (player.energy ?? 0) + energyGain,
           );
         }
         this.active = false;
@@ -186,15 +196,15 @@ export class EnergyOrb {
         vfxManager.spawnFloatingText(
           player.x,
           player.y - 20,
-          '+8 EN',
+          `+${energyGain} EN`,
           '#4fc3f7',
           11,
         );
         return true;
       }
 
-      if (dist < this.magnetRange && dist > 0.0001) {
-        const pullSpeed = 200 + (1 - dist / this.magnetRange) * 260;
+      if (dist < effectiveMagnetRange && dist > 0.0001) {
+        const pullSpeed = 200 + (1 - dist / effectiveMagnetRange) * 260;
         this.x += (dx / dist) * pullSpeed * dt;
         this.y += (dy / dist) * pullSpeed * dt;
       }
