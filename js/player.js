@@ -572,6 +572,24 @@ export class Player {
     this.x = Math.max(44, Math.min(916, this.x));
     this.y = Math.max(44, Math.min(532, this.y));
 
+    // Kiểm tra va chạm Bẫy gai sàn đang trồi (lướt bất tử sẽ vượt qua an toàn)
+    if (
+      !this.isDashing &&
+      this.invulnerableTimer <= 0 &&
+      this.hp > 0 &&
+      map?.isSpikeActiveAt?.(this.x, this.y + 4)
+    ) {
+      if (this.takeDamage(1)) {
+        vfxManager.spawnFloatingText(
+          this.x,
+          this.y - 34,
+          'BẪY GAI!',
+          '#ff8a65',
+          11,
+        );
+      }
+    }
+
     const frameDuration = this.isMoving ? 0.085 : 0.14;
     this.animTimer += dt;
     while (this.animTimer >= frameDuration) {

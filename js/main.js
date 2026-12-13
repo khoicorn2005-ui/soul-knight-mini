@@ -31,22 +31,22 @@ const ROOM_CONFIGS = [
   {
     label: '1-1',
     waves: [
-      { melee: 2, ranged: 1 },
-      { melee: 2, ranged: 2 },
+      { melee: 2, ranged: 1, bomber: 1, elites: 0 },
+      { melee: 2, ranged: 2, bomber: 1, elites: 0 },
     ],
   },
   {
     label: '1-2',
     waves: [
-      { melee: 3, ranged: 2 },
-      { melee: 2, ranged: 3 },
+      { melee: 2, ranged: 2, bomber: 1, elites: 1 },
+      { melee: 2, ranged: 2, bomber: 2, elites: 1 },
     ],
   },
   {
     label: '1-3',
     waves: [
-      { melee: 3, ranged: 2 },
-      { melee: 4, ranged: 3 },
+      { melee: 3, ranged: 2, bomber: 2, elites: 1 },
+      { melee: 3, ranged: 3, bomber: 2, elites: 2 },
     ],
   },
   {
@@ -306,7 +306,7 @@ function startRoom(roomIndex) {
     roomCleared = false;
     map.isLocked = true;
     const firstWave = roomConfig.waves[0];
-    enemyManager.spawnWave(map, player, firstWave.melee, firstWave.ranged);
+    enemyManager.spawnWave(map, player, firstWave);
   }
 }
 
@@ -645,10 +645,29 @@ function gameLoop(timestamp) {
     bulletManager.update(dt, map, aliveTargets, player, mapCallbacks);
     enemyManager.update(dt, map, player, bulletManager, (deadEnemy) => {
       enemiesDefeated += 1;
-      const orbCount = Math.random() < 0.5 ? 2 : 3;
-      const coinCount = 1 + Math.floor(Math.random() * 2);
-      lootManager.spawnEnergyOrbs(deadEnemy.x, deadEnemy.y, orbCount);
-      lootManager.spawnGoldCoins(deadEnemy.x, deadEnemy.y, coinCount);
+      if (deadEnemy.isElite) {
+        const orbCount = 3 + Math.floor(Math.random() * 2);
+        const coinCount = 3 + Math.floor(Math.random() * 2);
+        lootManager.spawnEnergyOrbs(deadEnemy.x, deadEnemy.y, orbCount);
+        lootManager.spawnGoldCoins(deadEnemy.x, deadEnemy.y, coinCount);
+        if (Math.random() < 0.35) {
+          lootManager.spawnHealthPotion(deadEnemy.x, deadEnemy.y);
+        }
+        vfxManager.spawnFloatingText(
+          deadEnemy.x,
+          deadEnemy.y - 26,
+          'HẠ TINH ANH!',
+          '#ce93d8',
+          14,
+        );
+        vfxManager.spawnBurst(deadEnemy.x, deadEnemy.y, '#ce93d8', 12, 165, 0.36);
+        vfxManager.spawnBurst(deadEnemy.x, deadEnemy.y, '#ffd54f', 10, 140, 0.32);
+      } else {
+        const orbCount = Math.random() < 0.5 ? 2 : 3;
+        const coinCount = 1 + Math.floor(Math.random() * 2);
+        lootManager.spawnEnergyOrbs(deadEnemy.x, deadEnemy.y, orbCount);
+        lootManager.spawnGoldCoins(deadEnemy.x, deadEnemy.y, coinCount);
+      }
     });
 
     if (boss !== null) {
@@ -686,7 +705,7 @@ function gameLoop(timestamp) {
       if (currentWaveIndex + 1 < roomConfig.waves.length) {
         currentWaveIndex += 1;
         const nextWave = roomConfig.waves[currentWaveIndex];
-        enemyManager.spawnWave(map, player, nextWave.melee, nextWave.ranged);
+        enemyManager.spawnWave(map, player, nextWave);
       } else {
         roomCleared = true;
         map.isLocked = false;

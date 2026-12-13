@@ -64,6 +64,12 @@ export const DUNGEON_ASSET_PATHS = Object.freeze({
   wizard_run_2: './assets/images/dungeon/frames/wizzard_m_run_anim_f2.png',
   wizard_run_3: './assets/images/dungeon/frames/wizzard_m_run_anim_f3.png',
 
+  // Bẫy gai sàn 4 khung hình (16x16)
+  spikes_0: './assets/images/dungeon/frames/floor_spikes_anim_f0.png',
+  spikes_1: './assets/images/dungeon/frames/floor_spikes_anim_f1.png',
+  spikes_2: './assets/images/dungeon/frames/floor_spikes_anim_f2.png',
+  spikes_3: './assets/images/dungeon/frames/floor_spikes_anim_f3.png',
+
   // Quái cận chiến (Chort, 16x23)
   melee_idle_0: './assets/images/dungeon/frames/chort_idle_anim_f0.png',
   melee_idle_1: './assets/images/dungeon/frames/chort_idle_anim_f1.png',
@@ -73,6 +79,16 @@ export const DUNGEON_ASSET_PATHS = Object.freeze({
   melee_run_1: './assets/images/dungeon/frames/chort_run_anim_f1.png',
   melee_run_2: './assets/images/dungeon/frames/chort_run_anim_f2.png',
   melee_run_3: './assets/images/dungeon/frames/chort_run_anim_f3.png',
+
+  // Quái Cảm tử (Bomber - Goblin, 16x16)
+  bomber_idle_0: './assets/images/dungeon/frames/goblin_idle_anim_f0.png',
+  bomber_idle_1: './assets/images/dungeon/frames/goblin_idle_anim_f1.png',
+  bomber_idle_2: './assets/images/dungeon/frames/goblin_idle_anim_f2.png',
+  bomber_idle_3: './assets/images/dungeon/frames/goblin_idle_anim_f3.png',
+  bomber_run_0: './assets/images/dungeon/frames/goblin_run_anim_f0.png',
+  bomber_run_1: './assets/images/dungeon/frames/goblin_run_anim_f1.png',
+  bomber_run_2: './assets/images/dungeon/frames/goblin_run_anim_f2.png',
+  bomber_run_3: './assets/images/dungeon/frames/goblin_run_anim_f3.png',
 
   // Quái đánh xa (Necromancer, 16x23 — dùng chung vòng 4 khung hình thực tế trong pack)
   ranged_idle_0: './assets/images/dungeon/frames/necromancer_anim_f0.png',

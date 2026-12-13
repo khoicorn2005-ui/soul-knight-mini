@@ -3,17 +3,32 @@
 import { assets } from './assets.js';
 import { audioManager } from './audio.js';
 import { vfxManager } from './vfx.js';
+import { TILE_TYPES } from './map.js';
 
 const ENEMY_CONFIG = Object.freeze({
   melee: Object.freeze({
     maxHp: 14,
     speed: 110,
     color: '#e53935',
+    width: 22,
+    height: 22,
+    radius: 12,
   }),
   ranged: Object.freeze({
     maxHp: 10,
     speed: 75,
     color: '#ab47bc',
+    width: 22,
+    height: 22,
+    radius: 12,
+  }),
+  bomber: Object.freeze({
+    maxHp: 11,
+    speed: 138,
+    color: '#ff7043',
+    width: 20,
+    height: 20,
+    radius: 11,
   }),
 });
 
@@ -54,28 +69,43 @@ export class Enemy {
   /**
    * @param {number} x
    * @param {number} y
-   * @param {'melee' | 'ranged'} [type='melee']
+   * @param {'melee' | 'ranged' | 'bomber'} [type='melee']
+   * @param {boolean | ((enemy: Enemy) => void) | null} [isEliteOrOnDeath=false]
    * @param {((enemy: Enemy) => void) | null} [onDeath=null]
    */
-  constructor(x, y, type = 'melee', onDeath = null) {
-    const config = ENEMY_CONFIG[type] ?? ENEMY_CONFIG.melee;
+  constructor(x, y, type = 'melee', isEliteOrOnDeath = false, onDeath = null) {
+    const resolvedType =
+      type === 'ranged' || type === 'bomber' ? type : 'melee';
+    const config = ENEMY_CONFIG[resolvedType] ?? ENEMY_CONFIG.melee;
+    const isElite =
+      typeof isEliteOrOnDeath === 'boolean' ? isEliteOrOnDeath : false;
+    const deathCb =
+      typeof isEliteOrOnDeath === 'function' ? isEliteOrOnDeath : onDeath;
 
     this.x = x;
     this.y = y;
-    this.type = type === 'ranged' ? 'ranged' : 'melee';
-    this.width = 22;
-    this.height = 22;
-    this.radius = 12;
+    this.type = resolvedType;
+    this.isElite = isElite;
+    this.width = isElite ? 28 : config.width;
+    this.height = isElite ? 28 : config.height;
+    this.radius = isElite ? 16 : config.radius;
+    this.spriteScale = isElite ? 2.5 : 2.0;
 
-    this.maxHp = config.maxHp;
-    this.hp = config.maxHp;
-    this.speed = config.speed;
+    this.maxHp = isElite ? Math.round(config.maxHp * 2.0) : config.maxHp;
+    this.hp = this.maxHp;
+    this.speed = isElite ? Math.round(config.speed * 1.08) : config.speed;
 
     this.active = true;
     this.hitFlashTimer = 0;
     this.stunTimer = 0;
     this.attackCooldown =
       this.type === 'ranged' ? 0.9 + Math.random() * 0.9 : 0;
+
+    // Thuộc tính kích ngòi của Quái Cảm tử (Bomber)
+    this.fuseTimer = 0;
+    this.fuseDuration = 0.55;
+    this.isFusing = false;
+    this.hasExploded = false;
 
     this.aimAngle = 0;
     this.chargeRatio = 0;
@@ -87,7 +117,7 @@ export class Enemy {
     this.facingX = 1;
     this.isMoving = false;
 
-    this.#onDeath = onDeath;
+    this.#onDeath = deathCb;
   }
 
   /**
@@ -119,6 +149,54 @@ export class Enemy {
     this.stunTimer = Math.max(this.stunTimer, duration);
     this.chargeRatio = 0;
     this.isMoving = false;
+  }
+
+  /**
+   * Kích nổ Quái Cảm tử: tạo vòng sóng nổ, tỏa chùm đạn đỏ tròn xung quanh và gây sát thương cận tâm.
+   * @param {object | null} [player=null]
+   * @param {import('./bullet.js').BulletManager | null} [bulletManager=null]
+   */
+  explode(player = null, bulletManager = null) {
+    if (this.hasExploded) {
+      return;
+    }
+    this.hasExploded = true;
+
+    const ringRadius = this.isElite ? 72 : 56;
+    vfxManager.spawnExplosionRing(this.x, this.y, ringRadius, '#ff7043', 0.28);
+    vfxManager.spawnBurst(this.x, this.y, '#ff7043', 14, 175, 0.35);
+    vfxManager.addShake(this.isElite ? 5.5 : 3.5, 0.14);
+    audioManager.play('hit', {
+      volume: 0.45,
+      pitch: 0.65,
+      minInterval: 0.03,
+    });
+
+    if (bulletManager) {
+      const bulletCount = this.isElite ? 8 : 6;
+      const baseAngle = Math.random() * Math.PI * 2;
+      const step = (Math.PI * 2) / bulletCount;
+      for (let i = 0; i < bulletCount; i += 1) {
+        const angle = baseAngle + step * i;
+        bulletManager.spawn(
+          this.x + Math.cos(angle) * 8,
+          this.y + Math.sin(angle) * 8,
+          angle,
+          185,
+          1,
+          5,
+          '#ff3b3b',
+          'enemy',
+        );
+      }
+    }
+
+    if (player && player.hp > 0 && !player.isDashing) {
+      const blastDamageRadius = this.isElite ? 52 : 42;
+      if (Math.hypot(player.x - this.x, player.y - this.y) < blastDamageRadius) {
+        player.takeDamage?.(1);
+      }
+    }
   }
 
   /**
@@ -180,6 +258,31 @@ export class Enemy {
         vx = (dx / dist) * this.speed;
         vy = (dy / dist) * this.speed;
       }
+    } else if (this.type === 'bomber') {
+      this.chargeRatio = 0;
+      if (!this.isFusing && dist < 54) {
+        this.isFusing = true;
+        this.fuseTimer = this.fuseDuration;
+      }
+
+      if (this.isFusing) {
+        this.fuseTimer -= dt;
+        if (this.fuseTimer <= 0) {
+          this.explode(player, bulletManager);
+          this.hp = 0;
+          this.active = false;
+          this.markDeathHandled();
+          return;
+        }
+        if (dist > 1) {
+          const slowSpeed = this.speed * 0.35;
+          vx = (dx / dist) * slowSpeed;
+          vy = (dy / dist) * slowSpeed;
+        }
+      } else if (dist > 1) {
+        vx = (dx / dist) * this.speed;
+        vy = (dy / dist) * this.speed;
+      }
     } else {
       // Quái đánh xa giữ khoảng cách chiến đấu 190px - 270px
       if (dist > 270) {
@@ -205,16 +308,19 @@ export class Enemy {
           const staffTipDist = 16;
           const spawnX = this.x + Math.cos(this.aimAngle) * staffTipDist;
           const spawnY = this.y + Math.sin(this.aimAngle) * staffTipDist;
-          bulletManager.spawn(
-            spawnX,
-            spawnY,
-            this.aimAngle,
-            220,
-            1,
-            5,
-            '#ff3b3b',
-            'enemy',
-          );
+          const offsets = this.isElite ? [-0.22, 0, 0.22] : [0];
+          for (const offset of offsets) {
+            bulletManager.spawn(
+              spawnX,
+              spawnY,
+              this.aimAngle + offset,
+              220,
+              1,
+              5,
+              '#ff3b3b',
+              'enemy',
+            );
+          }
           this.attackCooldown = 1.8 + Math.random() * 0.4;
           this.chargeRatio = 0;
         }
@@ -242,8 +348,9 @@ export class Enemy {
     }
 
     // Chốt tọa độ trong vùng sàn an toàn để không bị đẩy ra ngoài tường viền
-    this.x = Math.max(44, Math.min(916, this.x));
-    this.y = Math.max(44, Math.min(532, this.y));
+    const minCoord = 32 + this.width / 2;
+    this.x = Math.max(minCoord, Math.min(960 - minCoord, this.x));
+    this.y = Math.max(minCoord, Math.min(576 - minCoord, this.y));
 
     this.isMoving = Math.hypot(this.x - prevX, this.y - prevY) > 0.25;
     const frameDuration = this.isMoving ? 0.11 : 0.17;
@@ -257,7 +364,8 @@ export class Enemy {
     if (this.type === 'melee') {
       const updatedDist = Math.hypot(player.x - this.x, player.y - this.y);
       if (updatedDist < this.radius + 12 && this.attackCooldown <= 0) {
-        if (player.takeDamage?.(1)) {
+        const contactDamage = this.isElite ? 2 : 1;
+        if (player.takeDamage?.(contactDamage)) {
           this.attackCooldown = 0.8;
         }
       }
@@ -285,24 +393,85 @@ export class Enemy {
     // Bóng tròn mờ dưới chân quái
     ctx.fillStyle = 'rgba(0, 0, 0, 0.40)';
     ctx.beginPath();
-    ctx.ellipse(drawX, this.y + this.height / 2 + 2, 11, 4.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(
+      drawX,
+      this.y + this.height / 2 + 2,
+      this.isElite ? 14 : 11,
+      this.isElite ? 5.5 : 4.5,
+      0,
+      0,
+      Math.PI * 2,
+    );
     ctx.fill();
+
+    // Vòng hào quang tím-vàng nhấp nháy dưới chân Quái Tinh anh (Elite)
+    if (this.isElite) {
+      const now =
+        typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const pulse = 0.55 + Math.sin(now * 0.01) * 0.3;
+      ctx.strokeStyle = `rgba(206, 147, 216, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(drawX, feetY - 2, 17, 6.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffd54f';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(drawX, feetY - 2, 19, 7.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Vòng cảnh báo đỏ mở rộng dưới chân Quái Cảm tử khi đang kích ngòi
+    if (this.type === 'bomber' && this.isFusing) {
+      const fuseProgress =
+        1 - Math.max(0, Math.min(1, this.fuseTimer / this.fuseDuration));
+      const warnR = 14 + fuseProgress * (this.isElite ? 40 : 28);
+      ctx.fillStyle = 'rgba(255, 61, 0, 0.18)';
+      ctx.beginPath();
+      ctx.arc(drawX, drawY, warnR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle =
+        Math.floor(this.fuseTimer * 22) % 2 === 0 ? '#ff3d00' : '#ffeb3b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(drawX, drawY, warnR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     const prefix =
       this.type === 'ranged'
         ? this.isMoving
           ? 'ranged_run'
           : 'ranged_idle'
-        : this.isMoving
-          ? 'melee_run'
-          : 'melee_idle';
+        : this.type === 'bomber'
+          ? this.isMoving
+            ? 'bomber_run'
+            : 'bomber_idle'
+          : this.isMoving
+            ? 'melee_run'
+            : 'melee_idle';
     const frameImg = assets.getAnimFrame(prefix, this.animFrame);
 
+    let tintColor = null;
+    if (!isFlashing) {
+      if (this.type === 'bomber' && this.isFusing) {
+        tintColor =
+          Math.floor(this.fuseTimer * 24) % 2 === 0 ? '#ff3d00' : '#ffffff';
+      } else if (
+        this.stunTimer > 0 &&
+        Math.floor(this.stunTimer * 12) % 2 === 0
+      ) {
+        tintColor = '#80d8ff';
+      }
+    }
+
     if (frameImg) {
-      assets.drawSprite(ctx, frameImg, this.x, feetY, 2, {
+      assets.drawSprite(ctx, frameImg, this.x, feetY, this.spriteScale, {
         flipX: this.facingX < 0,
         flashWhite: isFlashing,
-        tintColor: !isFlashing && this.stunTimer > 0 && Math.floor(this.stunTimer * 12) % 2 === 0 ? '#80d8ff' : null,
+        tintColor,
       });
 
       // Đốm sáng năng lượng tím-đỏ lóe lên phía hướng về player ~0.35s trước khi quái đánh xa bắn
@@ -324,18 +493,22 @@ export class Enemy {
         ctx.fill();
       }
 
-      if (this.hp < this.maxHp && this.hp > 0) {
-        const spriteHeadTop = Math.round(feetY - 40);
+      if (this.isElite || (this.hp < this.maxHp && this.hp > 0)) {
+        const spriteHeadTop = Math.round(
+          feetY - (this.isElite ? 48 : 40),
+        );
         this.#drawHealthBar(ctx, drawX, spriteHeadTop);
       }
     } else {
       if (this.type === 'melee') {
         this.#drawMeleeBody(ctx, drawX, drawY, left, top, isFlashing);
+      } else if (this.type === 'bomber') {
+        this.#drawBomberBody(ctx, drawX, drawY, left, top, isFlashing);
       } else {
         this.#drawRangedBody(ctx, drawX, drawY, left, top, isFlashing);
       }
 
-      if (this.hp < this.maxHp && this.hp > 0) {
+      if (this.isElite || (this.hp < this.maxHp && this.hp > 0)) {
         this.#drawHealthBar(ctx, drawX, top);
       }
     }
@@ -441,19 +614,53 @@ export class Enemy {
     ctx.restore();
   }
 
+  #drawBomberBody(ctx, drawX, drawY, left, top, isFlashing) {
+    const fuseFlash =
+      this.isFusing && Math.floor(this.fuseTimer * 24) % 2 === 0;
+    ctx.fillStyle = '#2d1208';
+    ctx.fillRect(left + 1, top, this.width - 2, this.height);
+    ctx.fillRect(left, top + 1, this.width, this.height - 2);
+
+    ctx.fillStyle = isFlashing
+      ? '#ffffff'
+      : fuseFlash
+        ? '#ff3d00'
+        : '#ff7043';
+    ctx.fillRect(left + 2, top + 2, this.width - 4, this.height - 4);
+
+    if (!isFlashing) {
+      ctx.fillStyle = '#ffab91';
+      ctx.fillRect(left + 3, top + 2, this.width - 6, 3);
+      ctx.fillStyle = '#263238';
+      ctx.fillRect(drawX - 4, top - 3, 8, 4);
+      ctx.fillStyle = fuseFlash ? '#ffeb3b' : '#ff5722';
+      ctx.fillRect(drawX - 1, top - 5, 2, 3);
+    }
+  }
+
   #drawHealthBar(ctx, drawX, top) {
-    const barWidth = 24;
-    const barHeight = 4;
+    const barWidth = this.isElite ? 36 : 24;
+    const barHeight = this.isElite ? 5 : 4;
     const barX = drawX - barWidth / 2;
     const barY = top - 8;
     const ratio = Math.max(0, Math.min(1, this.hp / this.maxHp));
 
-    ctx.fillStyle = '#141824';
+    ctx.fillStyle = this.isElite ? '#ce93d8' : '#141824';
     ctx.fillRect(barX - 1, barY - 1, barWidth + 2, barHeight + 2);
     ctx.fillStyle = '#2d1b20';
     ctx.fillRect(barX, barY, barWidth, barHeight);
-    ctx.fillStyle = '#ff5252';
+    ctx.fillStyle = this.isElite ? '#ab47bc' : '#ff5252';
     ctx.fillRect(barX, barY, Math.round(barWidth * ratio), barHeight);
+
+    if (this.isElite) {
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#141824';
+      ctx.fillText('★', barX - 2, barY + barHeight / 2 + 1);
+      ctx.fillStyle = '#ffd54f';
+      ctx.fillText('★', barX - 3, barY + barHeight / 2);
+    }
   }
 
   #computeSeparation(allEnemies) {
@@ -532,28 +739,57 @@ export class EnemyManager {
   }
 
   /**
-   * Lên lịch sinh đợt quái gồm meleeCount quái cận chiến + rangedCount quái đánh xa với cảnh báo 0.85s.
+   * Lên lịch sinh đợt quái theo cấu hình { melee, ranged, bomber, elites } hoặc tham số số cũ.
    * @param {import('./map.js').DungeonMap} map
    * @param {{ x: number, y: number }} player
-   * @param {number} [meleeCount=2]
+   * @param {number | { melee?: number, ranged?: number, bomber?: number, elites?: number }} [waveConfigOrMelee=2]
    * @param {number} [rangedCount=1]
    */
-  spawnWave(map, player, meleeCount = 2, rangedCount = 1) {
-    const waveTypes = [];
-    for (let i = 0; i < meleeCount; i++) {
-      waveTypes.push('melee');
-    }
-    for (let i = 0; i < rangedCount; i++) {
-      waveTypes.push('ranged');
+  spawnWave(map, player, waveConfigOrMelee = 2, rangedCount = 1) {
+    let melee = 0;
+    let ranged = 0;
+    let bomber = 0;
+    let elites = 0;
+
+    if (typeof waveConfigOrMelee === 'object' && waveConfigOrMelee !== null) {
+      melee = waveConfigOrMelee.melee ?? 0;
+      ranged = waveConfigOrMelee.ranged ?? 0;
+      bomber = waveConfigOrMelee.bomber ?? 0;
+      elites = waveConfigOrMelee.elites ?? 0;
+    } else {
+      melee = waveConfigOrMelee ?? 0;
+      ranged = rangedCount ?? 0;
     }
 
-    for (const type of waveTypes) {
-      const pos = this.#findValidSpawnPoint(map, player);
+    const waveSpecs = [];
+    for (let i = 0; i < melee; i += 1) {
+      waveSpecs.push({ type: 'melee', isElite: false });
+    }
+    for (let i = 0; i < ranged; i += 1) {
+      waveSpecs.push({ type: 'ranged', isElite: false });
+    }
+    for (let i = 0; i < bomber; i += 1) {
+      waveSpecs.push({ type: 'bomber', isElite: false });
+    }
+
+    // Xáo trộn Fisher-Yates và chọn ngẫu nhiên đúng elites con làm Quái Tinh anh
+    for (let i = waveSpecs.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [waveSpecs[i], waveSpecs[j]] = [waveSpecs[j], waveSpecs[i]];
+    }
+    const safeElites = Math.min(elites, waveSpecs.length);
+    for (let i = 0; i < safeElites; i += 1) {
+      waveSpecs[i].isElite = true;
+    }
+
+    for (const spec of waveSpecs) {
+      const pos = this.#findValidSpawnPoint(map, player, spec.isElite);
       if (pos) {
         this.pendingSpawns.push({
           x: pos.x,
           y: pos.y,
-          type,
+          type: spec.type,
+          isElite: spec.isElite,
           timer: 0.85,
           duration: 0.85,
         });
@@ -612,8 +848,12 @@ export class EnemyManager {
         pending.timer -= dt;
         if (pending.timer <= 0) {
           this.enemies.push(
-            new Enemy(pending.x, pending.y, pending.type, (deadEnemy) =>
-              this.#spawnDeathParticles(deadEnemy),
+            new Enemy(
+              pending.x,
+              pending.y,
+              pending.type,
+              Boolean(pending.isElite),
+              (deadEnemy) => this.#spawnDeathParticles(deadEnemy),
             ),
           );
         } else {
@@ -632,6 +872,9 @@ export class EnemyManager {
     for (const enemy of this.enemies) {
       if (!enemy.active || enemy.hp <= 0) {
         enemy.active = false;
+        if (enemy.type === 'bomber' && !enemy.hasExploded) {
+          enemy.explode(player, bulletManager);
+        }
         enemy.markDeathHandled();
         if (!enemy.deathNotified) {
           enemy.deathNotified = true;
@@ -699,29 +942,48 @@ export class EnemyManager {
         Math.min(1, 1 - pending.timer / pending.duration),
       );
       const blink = Math.floor(pending.timer * 14) % 2 === 0;
-      const radius = 13 + Math.sin(progress * Math.PI) * 3;
+      const isElite = Boolean(pending.isElite);
+      const radius = (isElite ? 17 : 13) + Math.sin(progress * Math.PI) * 3;
 
-      ctx.fillStyle = blink
-        ? 'rgba(255, 59, 59, 0.25)'
-        : 'rgba(255, 59, 59, 0.12)';
-      ctx.beginPath();
-      ctx.arc(pending.x, pending.y, radius, 0, Math.PI * 2);
-      ctx.fill();
+      if (isElite) {
+        ctx.fillStyle = blink
+          ? 'rgba(206, 147, 216, 0.30)'
+          : 'rgba(171, 71, 188, 0.14)';
+        ctx.beginPath();
+        ctx.arc(pending.x, pending.y, radius, 0, Math.PI * 2);
+        ctx.fill();
 
-      ctx.strokeStyle = blink ? '#ff5252' : '#d32f2f';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(pending.x, pending.y, radius, 0, Math.PI * 2);
-      ctx.stroke();
+        ctx.strokeStyle = blink ? '#ce93d8' : '#ffd54f';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(pending.x, pending.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
 
-      ctx.fillStyle = blink ? '#ff8a80' : '#ff3b3b';
-      ctx.fillText('!', pending.x, pending.y + 1);
+        ctx.fillStyle = blink ? '#ffd54f' : '#ce93d8';
+        ctx.fillText('★!', pending.x, pending.y + 1);
+      } else {
+        ctx.fillStyle = blink
+          ? 'rgba(255, 59, 59, 0.25)'
+          : 'rgba(255, 59, 59, 0.12)';
+        ctx.beginPath();
+        ctx.arc(pending.x, pending.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = blink ? '#ff5252' : '#d32f2f';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pending.x, pending.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = blink ? '#ff8a80' : '#ff3b3b';
+        ctx.fillText('!', pending.x, pending.y + 1);
+      }
     }
 
     ctx.restore();
   }
 
-  #findValidSpawnPoint(map, player) {
+  #findValidSpawnPoint(map, player, isElite = false) {
     const margin = map.tileSize * 1.5;
     const minX = margin;
     const maxX = map.cols * map.tileSize - margin;
@@ -731,7 +993,7 @@ export class EnemyManager {
     for (let attempt = 0; attempt < 200; attempt++) {
       const x = minX + Math.random() * (maxX - minX);
       const y = minY + Math.random() * (maxY - minY);
-      if (this.#isSpawnPositionValid(x, y, map, player)) {
+      if (this.#isSpawnPositionValid(x, y, map, player, isElite)) {
         return { x, y };
       }
     }
@@ -741,7 +1003,7 @@ export class EnemyManager {
       for (let col = 1; col < map.cols - 1; col++) {
         const x = col * map.tileSize + map.tileSize / 2;
         const y = row * map.tileSize + map.tileSize / 2;
-        if (this.#isSpawnPositionValid(x, y, map, player)) {
+        if (this.#isSpawnPositionValid(x, y, map, player, isElite)) {
           return { x, y };
         }
       }
@@ -750,8 +1012,15 @@ export class EnemyManager {
     return null;
   }
 
-  #isSpawnPositionValid(x, y, map, player) {
-    if (collidesRectWithMap(x, y, 22, 22, map)) {
+  #isSpawnPositionValid(x, y, map, player, isElite = false) {
+    const boxSize = isElite ? 28 : 22;
+    if (collidesRectWithMap(x, y, boxSize, boxSize, map)) {
+      return false;
+    }
+    if (
+      typeof map.getTileAt === 'function' &&
+      map.getTileAt(x, y) === TILE_TYPES.SPIKES
+    ) {
       return false;
     }
     if (Math.hypot(x - player.x, y - player.y) < 180) {
@@ -772,11 +1041,14 @@ export class EnemyManager {
 
   #spawnDeathParticles(enemy) {
     const baseColor =
+      ENEMY_CONFIG[enemy.type]?.color ?? ENEMY_CONFIG.melee.color;
+    const accentColor =
       enemy.type === 'ranged'
-        ? ENEMY_CONFIG.ranged.color
-        : ENEMY_CONFIG.melee.color;
-    const accentColor = enemy.type === 'ranged' ? '#e1bee7' : '#ffab91';
-    const particleCount = 10;
+        ? '#e1bee7'
+        : enemy.type === 'bomber'
+          ? '#ffd54f'
+          : '#ffab91';
+    const particleCount = enemy.isElite ? 16 : 10;
 
     for (let i = 0; i < particleCount; i++) {
       const angle =
